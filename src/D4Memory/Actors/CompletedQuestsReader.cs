@@ -25,7 +25,28 @@ public static class CompletedQuestsReader
     {
         if (!PoolContainer.TryReadU64(memory, moduleBase + gameObjectPointerRva, out ulong g) || g == 0) return null;
         if (!PoolContainer.TryReadU64(memory, (long)g + (fields ?? GameObjectFields.Known).PlayerBlock, out ulong block) || block == 0) return null;
-        if (!PoolContainer.TryReadU64(memory, (long)block + ContainerOffset, out ulong container) || container == 0) return null;
+        int known = s_containerOffset;
+        if (ReadSet(memory, (long)block + known) is { } set) return set;
+        if (known != ContainerOffset && ReadSet(memory, (long)block + ContainerOffset) is { } atKnown) return atKnown;
+        // An update that moved the set's pointer in the block: the nearest pointer in the block's first bytes that leads to a
+        // buffer of the set's shape (capacity, 16-byte entries) is taken and kept.
+        for (int d = 8; d <= SearchBytes; d += 8)
+            foreach (int o in new[] { known - d, known + d })
+                if (o >= 0 && ReadSet(memory, (long)block + o) is { } moved)
+                {
+                    s_containerOffset = o;
+                    return moved;
+                }
+        return null;
+    }
+
+    // The set's pointer in the player block: 0xA8 in 3.2.3 and 3.3.0; searched this far around it when it reads no set.
+    private static volatile int s_containerOffset = ContainerOffset;
+    private const int SearchBytes = 0x200;
+
+    private static IReadOnlySet<int>? ReadSet(IMemoryReader memory, long containerField)
+    {
+        if (!PoolContainer.TryReadU64(memory, containerField, out ulong container) || container is 0 or < 0x10000 or > 0x7FFF_FFFF_0000) return null;
         if (!PoolContainer.TryReadU64(memory, (long)container, out ulong buffer) || buffer == 0) return null;
         if (!PoolContainer.TryReadU32(memory, (long)buffer + CapacityOffset, out uint capacity) || capacity is 0 or > MaxCapacity) return null;
         if (!PoolContainer.TryReadU32(memory, (long)buffer + EntrySizeOffset, out uint entrySize) || entrySize != EntrySize) return null;

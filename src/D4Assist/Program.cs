@@ -120,7 +120,10 @@ internal static class Program
         }
         using var storeLifetime = store;
         var schema = definitionsPath is null ? LoadEmbeddedDefinitions() : TypeSchema.Load(definitionsPath);
-        LogSchemaCheck(store, schema, definitionsPath);
+        // A patch that changed the game files' types: d4data's definitions for it, checked against the files before use.
+        if (!LogSchemaCheck(store, schema, definitionsPath) && definitionsPath is null
+            && SchemaUpdater.FindFitting(store, AppContext.BaseDirectory, config.CheckForUpdates, Console.WriteLine) is { } fitting)
+            schema = fitting;
         var worldReader = new WorldReader(store, schema);
         var classifier = new WorldClassifier(store, worldReader, config.RadarOnlyWorlds, config.OutsideDungeonsEnabled);
 
@@ -777,17 +780,18 @@ internal static class Program
 
     // After a game patch the schema can go stale without a word: every offset would read garbage. The check reads ~100
     // records (tens of ms) and logs which ones disagree, so a tester's log says whether definitions.json still fits.
-    private static void LogSchemaCheck(SnoStore store, TypeSchema schema, string? definitionsPath)
+    private static bool LogSchemaCheck(SnoStore store, TypeSchema schema, string? definitionsPath)
     {
         string source = definitionsPath ?? $"embedded, d4data {EmbeddedDefinitionsBuild() ?? "build unknown"}";
         var result = SchemaCheck.Run(store, schema);
         if (result.Passed)
         {
             Console.WriteLine($"Schema: definitions.json ({source}) fits game build {store.BuildVersion} ({result.Records} records checked).");
-            return;
+            return true;
         }
         Console.WriteLine($"Schema: definitions.json ({source}) does NOT fit game build {store.BuildVersion}, rooms, quests and objects "
             + $"may read wrong: {string.Join("; ", result.Failures)} ({result.Records} records checked).");
+        return false;
     }
 
     private static string? EmbeddedDefinitionsBuild()

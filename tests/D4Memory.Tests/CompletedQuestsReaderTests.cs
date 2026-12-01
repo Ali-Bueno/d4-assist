@@ -42,11 +42,19 @@ public class CompletedQuestsReaderTests
         Assert.Null(CompletedQuestsReader.Read(memory, ModuleBase, GameObjectRva));
     }
 
-    private static FakeMemoryReader Game(int capacity, (int Index, int Sno)[] entries, int entrySize = 16)
+    [Fact]
+    public void A_set_pointer_an_update_moved_in_the_block_is_found_by_the_sets_shape()
+    {
+        var memory = Game(capacity: 8, entries: [(1, Malnok), (4, QaraYisu)], containerAt: 0xB8);
+
+        Assert.Equal(new HashSet<int> { Malnok, QaraYisu }, CompletedQuestsReader.Read(memory, ModuleBase, GameObjectRva));
+    }
+
+    private static FakeMemoryReader Game(int capacity, (int Index, int Sno)[] entries, int entrySize = 16, int containerAt = 0xA8)
     {
         var heap = new byte[0x3000 + 0x50 + Math.Max(capacity, 1) * 16];
         BitConverter.GetBytes(Block).CopyTo(heap, 0xA80);
-        BitConverter.GetBytes(Container).CopyTo(heap, 0x1000 + 0xA8);
+        BitConverter.GetBytes(Container).CopyTo(heap, 0x1000 + containerAt);
         BitConverter.GetBytes(Buffer).CopyTo(heap, 0x2000);
         BitConverter.GetBytes(capacity).CopyTo(heap, 0x3000 + 0x10);
         BitConverter.GetBytes(entrySize).CopyTo(heap, 0x3000 + 0x14);

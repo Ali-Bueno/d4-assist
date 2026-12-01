@@ -63,15 +63,37 @@ public class ActivatedWaypointsReaderTests
         Assert.Null(MapViewReader.Read(memory, ModuleBase, GameObjectRva));
     }
 
+    [Fact]
+    public void A_list_an_update_moved_in_the_slot_is_found_by_its_waypoints()
+    {
+        var memory = Game(other: [], local: [], localSlot: 0, movedLocal: [Jirandai, GeaKul, Temis]);
+
+        Assert.Equal([Jirandai, GeaKul, Temis], ActivatedWaypointsReader.Read(memory, ModuleBase, GameObjectRva, Catalog));
+    }
+
+    [Fact]
+    public void A_view_an_update_moved_in_the_map_object_is_found_on_the_player()
+    {
+        // The map opens centered on the player: the center is the pair of floats at his position, the zoom 8 bytes before.
+        var memory = Game(other: [], local: [], localSlot: null, centerAt: 0x340, center: (-1669.5f, -613f), zoom: 126f);
+        Assert.Null(MapViewReader.Read(memory, ModuleBase, GameObjectRva)); // nothing at the known place
+
+        Assert.Equal(0x340, MapViewReader.Relocate(memory, ModuleBase, GameObjectRva, -1669f, -612.5f));
+        Assert.Equal(new MapView(-1669.5f, -613f, 126f), MapViewReader.Read(memory, ModuleBase, GameObjectRva));
+    }
+
     // Slot localSlot holds the local player's data (a hotbar), every other slot the other player's waypoints.
-    private static FakeMemoryReader Game(int[] other, int[] local, int? localSlot, float zoom = 417.6f, int slotIndexOffset = 0)
+    private static FakeMemoryReader Game(
+        int[] other, int[] local, int? localSlot, float zoom = 417.6f, int slotIndexOffset = 0, int[]? movedLocal = null,
+        int centerAt = 0x2FC, (float X, float Y)? center = null)
     {
         var heap = new byte[0x1000 + 0x1F8 + 4 * 0xF520];
         BitConverter.GetBytes(Block).CopyTo(heap, 0xA80);
         BitConverter.GetBytes(MapObject).CopyTo(heap, 0xC70);
-        BitConverter.GetBytes(zoom).CopyTo(heap, 0x800 + 0x2F4);
-        BitConverter.GetBytes(574.93f).CopyTo(heap, 0x800 + 0x2FC);
-        BitConverter.GetBytes(-267.57f).CopyTo(heap, 0x800 + 0x300);
+        var (x, y) = center ?? (574.93f, -267.57f);
+        BitConverter.GetBytes(zoom).CopyTo(heap, 0x800 + centerAt - 8);
+        BitConverter.GetBytes(x).CopyTo(heap, 0x800 + centerAt);
+        BitConverter.GetBytes(y).CopyTo(heap, 0x800 + centerAt + 4);
         for (int i = 0; i < 4; i++)
         {
             int slot = 0x1000 + 0x1F8 + i * 0xF520, saved = slot + 0xE0;
@@ -82,6 +104,8 @@ public class ActivatedWaypointsReaderTests
             var waypoints = isLocal ? local : other;
             for (int w = 0; w < 64; w++)
                 BitConverter.GetBytes(w < waypoints.Length ? waypoints[w] : -1).CopyTo(heap, saved + 0x78 + w * 4);
+            if (isLocal && movedLocal is not null)
+                for (int w = 0; w < movedLocal.Length; w++) BitConverter.GetBytes(movedLocal[w]).CopyTo(heap, saved + 0x400 + w * 4);
         }
         var memory = new FakeMemoryReader();
         memory.AddRegion(ModuleBase + GameObjectRva, BitConverter.GetBytes(GameObject));

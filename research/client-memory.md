@@ -523,9 +523,24 @@ unreadable). What moved, found with `D4MemScan containers` and `gcheck`:
 - The pool header check accepts a capacity of any whole number of chunks (2^shift each).
 - `CurrencyReader`: the array is found in the slot by its entry shape (at least 80 entries), its length read from memory.
   The app takes the cinders' and hearts' eCurrencyType from the game files (`CurrencyTypeReader`).
-- Still at fixed offsets, unchecked: the RActor gizmo state (+0x148), the CScene record's own fields, the attribute map
-  layout, the player block's inner layout (slot stride 0xF520, saved data +0xE0), the map object's inner fields (zoom
-  +0x2F4, menu +0x3F0). A change there shows in `gcheck` (null) or in a self-check.
+- Addresses kept from an earlier session of the same build are dropped and searched again when they no longer open the
+  RActor and ACD pools (found at a bad moment, such as a loading screen).
+- Inside the structures (2026-12-01, second pass): the map view's center is found again at the player's position when the
+  known place reads nothing (the map opens centered on the player; zoom 8 bytes before; `MapViewReader.Relocate`, tried at
+  most every 10 s while the map is open); the activated waypoints by the longest run of waypoint LevelArea SNOs in the
+  local slot when the known place holds none; the completed-quest set by the nearest pointer in the player block that
+  leads to a buffer of the set's shape. Each keeps what it found for the run and falls back to the known place first.
+- The game files' types: d4data published 3.3.0.74415's `definitions.json` the same day; between the build the app embedded
+  (3.2.x) and it only `ItemDefinition` (8 bytes inserted at +468, after `eCurrencyType` at +68) and a renamed
+  `WorldDefinition` field changed among the types the app reads. The app now embeds 3.3.0's, and when the embedded copy fails
+  `SchemaCheck` it downloads d4data's latest and uses it only if it passes (`SchemaUpdater`).
+- Live after all of this (2026-12-01, Yarkey in the Varshan lair `Boss_WT3_Varshan`, a dungeon world): Addresses, Position,
+  Actors, Attributes, Menus and Rooms ok (4 rooms, radar walls, the boss room); the map list's zoom and cursor jump read the
+  map view at G+0xC70 (`WAYPOINT zoom 126 -> 417`).
+- Still at fixed offsets, unchecked: the RActor gizmo state (+0x148), the CScene record's own fields (checked by
+  `CSceneRecordMatcher` on every read), the attribute map layout, the player block's slot stride (0xF520) and saved data
+  (+0xE0), the world-tier menu pointer (+0x3F0), the conversation node and option layouts. A change there shows in `gcheck`
+  (null) or in a self-check.
 
 **Two copies of the image (live 2026-10-01, same build, a fresh game start).** `ModuleLocator.LocateAll` finds the exe's
 header at two bases: the image (`0x7FF636390000`) and a `MEM_MAPPED` view at a heap-like address (`0x2CA0A630000`). The

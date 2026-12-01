@@ -3,6 +3,7 @@ using D4Assist.Navigation;
 using D4Data.Readers;
 using D4Memory.Actors;
 using D4Memory.Safety;
+using D4Memory.Pools;
 using D4Memory.Scan;
 using D4Memory.Ui;
 using D4Memory.SceneRoute;
@@ -222,6 +223,14 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
             foreach (var module in copies)
             {
                 var offsets = OffsetsFor(process, regions, module, build, search, out string report);
+                // Addresses kept from an earlier session that no longer open the actor pools were found at a bad moment
+                // (a loading screen, a G that was being rebuilt): they are searched again instead of being kept for the run.
+                if (offsets is not null && report == "known" && !PoolsOpen(process, module.Base, offsets))
+                {
+                    Forget(build, module.Base);
+                    offsets = OffsetsFor(process, regions, module, build, search, out report);
+                    report = $"searched again, the kept ones read no pool: {report}";
+                }
                 misses.Add($"0x{module.Base:X}: {report}");
                 if (offsets is null) continue;
                 string found = $"addresses in 0x{module.Base:X}: {report}";
@@ -257,6 +266,18 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
 
     // The addresses hold for the whole build, so they are searched once per build and module copy and kept for later sessions.
     private static readonly Dictionary<(uint Build, long Base), GameBuildOffsets> DiscoveredByBuild = [];
+
+    // The RActor and ACD pools open with these offsets (they always do in the world, where sessions start).
+    private static bool PoolsOpen(IMemoryReader memory, long moduleBase, GameBuildOffsets offsets) =>
+        PoolContainer.TryOpen(memory, moduleBase, offsets, offsets.Actor, out _)
+        && (offsets.Acd is not { } acd || PoolContainer.TryOpen(memory, moduleBase, offsets, acd.Pool, out _));
+
+    private static void Forget(uint build, long moduleBase)
+    {
+        lock (DiscoveredByBuild) DiscoveredByBuild.Remove((build, moduleBase));
+        lock (CheckedLayouts) CheckedLayouts.Remove((build, moduleBase));
+        lock (SceneRecordOffsets) SceneRecordOffsets.Remove((build, moduleBase));
+    }
 
     // A copy the full search found nothing in, and when: not searched again for a while (a minute each time otherwise), but
     // searched again later, since a search in a loading screen can miss the containers that are there in the world.
@@ -585,7 +606,22 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
     public IReadOnlyList<long>? ReadCurrencies() =>
         _offsets is { } offsets ? CurrencyReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, offsets.GameFields) : null;
 
-    public MapView? ReadMapView() => _offsets is { } offsets ? MapViewReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, offsets.GameFields) : null;
+    public MapView? ReadMapView()
+    {
+        if (_offsets is not { } offsets) return null;
+        if (MapViewReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, offsets.GameFields) is { } view) return view;
+        // Nothing at the known place: an update may have moved the view in the map object. The map opens on the player, so it
+        // is searched there (MapViewReader.Relocate), at most every few seconds since a panned map shows somewhere else.
+        if (DateTime.UtcNow - s_lastMapViewSearch < MapViewSearchEvery || ReadPlayer() is not { } player) return null;
+        s_lastMapViewSearch = DateTime.UtcNow;
+        int? moved = MapViewReader.Relocate(_process, _moduleBase, offsets.GameObjectPointerRva, player.X, player.Y, offsets.GameFields);
+        Console.WriteLine(moved is { } o ? $"Map view: center found at map object + 0x{o:X} (known 0x{MapViewReader.KnownCenterOffset:X})."
+            : "Map view: unreadable, and no center at the player's position in the map object.");
+        return moved is null ? null : MapViewReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, offsets.GameFields);
+    }
+
+    private static DateTime s_lastMapViewSearch = DateTime.MinValue;
+    private static readonly TimeSpan MapViewSearchEvery = TimeSpan.FromSeconds(10);
 
     public int? ReadWorldTier() => _offsets is { } offsets ? WorldTierReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, offsets.GameFields) : null;
 

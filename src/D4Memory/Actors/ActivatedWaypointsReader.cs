@@ -37,12 +37,35 @@ public static class ActivatedWaypointsReader
         IMemoryReader memory, long moduleBase, long gameObjectPointerRva, IReadOnlySet<int> waypointLevelAreas, GameObjectFields? fields = null)
     {
         if (LocalSlot(memory, moduleBase, gameObjectPointerRva, fields) is not { } slot) return null;
-        var words = new byte[WaypointSlots * sizeof(uint)];
-        if (!memory.TryRead(slot + SavedDataOffset + WaypointsOffset, words, words.Length)) return null;
-        var activated = new List<int>();
-        for (int w = 0; w < WaypointSlots; w++)
+        var bytes = new byte[SlotBytes];
+        if (!memory.TryRead(slot, bytes, bytes.Length)) return null;
+        int known = s_waypointsOffset;
+        var activated = RunAt(bytes, known, waypointLevelAreas);
+        if (activated.Count == 0 && known != KnownWaypointsOffset) activated = RunAt(bytes, KnownWaypointsOffset, waypointLevelAreas);
+        if (activated.Count > 0) return activated;
+        // Every character has activated a waypoint: none at the known place means an update moved the list in the slot.
+        // The longest run of waypoint LevelArea SNOs in the slot is taken (at least two, a single word could be chance).
+        (int Offset, int Length) best = (known, 0);
+        for (int o = 0; o + sizeof(uint) <= bytes.Length; o += sizeof(uint))
         {
-            int levelArea = BitConverter.ToInt32(words, w * sizeof(uint));
+            int length = RunAt(bytes, o, waypointLevelAreas).Count;
+            if (length > best.Length) best = (o, length);
+        }
+        if (best.Length < 2) return activated;
+        s_waypointsOffset = best.Offset;
+        return RunAt(bytes, best.Offset, waypointLevelAreas);
+    }
+
+    // Where the list starts in the slot: saved data + 0x78 in 3.2.3 and 3.3.0; moved by Read when an update moves it.
+    private const int KnownWaypointsOffset = SavedDataOffset + WaypointsOffset;
+    private static volatile int s_waypointsOffset = KnownWaypointsOffset;
+
+    private static List<int> RunAt(byte[] slot, int offset, IReadOnlySet<int> waypointLevelAreas)
+    {
+        var activated = new List<int>();
+        for (int w = 0; w < WaypointSlots && offset + (w + 1) * sizeof(uint) <= slot.Length; w++)
+        {
+            int levelArea = BitConverter.ToInt32(slot, offset + w * sizeof(uint));
             if (!waypointLevelAreas.Contains(levelArea)) break;
             activated.Add(levelArea);
         }

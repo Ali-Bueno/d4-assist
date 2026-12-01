@@ -43,6 +43,8 @@ internal static class Program
                 "effects" => EffectsCommand.Run(rest),
                 "acd" => AcdCommand.Run(rest),
                 "layout" => LayoutCommand.Run(rest),
+                "containers" => ContainersCommand.Run(rest),
+                "gcheck" => GCheckCommand.Run(rest),
                 "pose-snapshot" => PoseSnapshotCommand.Run(rest),
                 "pose-filter" => PoseFilterCommand.Run(rest),
                 "pose-context" => PoseContextCommand.Run(rest),

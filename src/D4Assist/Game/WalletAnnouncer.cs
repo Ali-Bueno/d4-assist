@@ -13,22 +13,25 @@ namespace D4Assist.Game;
 /// <param name="readCurrencies">The local player's currencies by eCurrencyType (IDungeonSessionReader.ReadCurrencies); null when
 /// unreadable.</param>
 /// <param name="currencyName">A currency type's name in the game's language (its ItemDefinition's Name); null when the text has none.</param>
+/// <param name="types">The cinders' and the hearts' eCurrencyType, from the game files (CurrencyTypeReader); null for CurrencyReader's.</param>
 public sealed class WalletAnnouncer(
     Func<IReadOnlyList<long>?> readCurrencies, Func<int, string?> currencyName, ISpeechSink speech, LanguageSetting language,
-    Action<string>? log = null)
+    Action<string>? log = null, (int Cinders, int Hearts)? types = null)
 {
     public void Announce()
     {
-        string text = Text(readCurrencies(), currencyName, WalletStrings.For(language.Current));
+        string text = Text(readCurrencies(), currencyName, WalletStrings.For(language.Current), types);
         log?.Invoke($"WALLET {text}");
         speech.Output(text, interrupt: true);
     }
 
-    public static string Text(IReadOnlyList<long>? amounts, Func<int, string?> currencyName, WalletStrings strings)
+    public static string Text(
+        IReadOnlyList<long>? amounts, Func<int, string?> currencyName, WalletStrings strings, (int Cinders, int Hearts)? types = null)
     {
-        if (amounts is null || amounts.Count <= CurrencyReader.BanefulHearts) return strings.Unreadable;
+        var (cinders, hearts) = types ?? (CurrencyReader.Cinders, CurrencyReader.BanefulHearts);
+        if (amounts is null || amounts.Count <= Math.Max(cinders, hearts) || cinders < 0 || hearts < 0) return strings.Unreadable;
         string Entry(int type, string fallback) => string.Format(strings.EntryFormat, currencyName(type) ?? fallback,
             amounts[type] == 0 ? strings.None : amounts[type].ToString(System.Globalization.CultureInfo.InvariantCulture));
-        return Entry(CurrencyReader.Cinders, strings.CindersFallback) + strings.Separator + Entry(CurrencyReader.BanefulHearts, strings.HeartsFallback);
+        return Entry(cinders, strings.CindersFallback) + strings.Separator + Entry(hearts, strings.HeartsFallback);
     }
 }

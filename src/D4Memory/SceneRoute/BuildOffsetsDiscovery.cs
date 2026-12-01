@@ -11,7 +11,8 @@ namespace D4Memory.SceneRoute;
 /// Finds the build-specific addresses in the live process by what they hold, so a game update needs no new constants
 /// (research/client-memory.md §6). The structure offsets come from <see cref="GameBuildOffsetsTable.Layout"/>; only the
 /// addresses are searched:
-/// - The game object G: a pointer in the module's data whose G+0xAB0 leads to the container named "ActorCommonData" (§4).
+/// - The game object G: a pointer in the module's data to the object that holds the named pool containers (§4, §6);
+///   the containers' offsets in G are then found by their names (GameObjectContainers).
 /// - The attribute name table: the descriptor that points to the "Gizmo_Has_Been_Operated" string (§4).
 /// The pools' per-session seeds are not needed (PoolContainer validates the chunk table instead). Conversations are not
 /// found here yet: <see cref="GameBuildOffsets.Conversation"/> stays null.
@@ -25,27 +26,35 @@ public static class BuildOffsetsDiscovery
     private const ulong MinPointer = 0x10000, MaxPointer = 0x7FFF_FFFF_0000;
 
     /// <summary>The build's addresses, or null (with the reason in <paramref name="report"/>) when G is not found.</summary>
+    /// <param name="search">
+    /// False: only the known offset of the ACD container in G is tried (milliseconds). True: when that fails, every data
+    /// pointer is tried as G (seconds in the copy holding G, up to a minute in one that doesn't), so a caller with several
+    /// copies of the image tries them all without it first.
+    /// </param>
     public static GameBuildOffsets? Discover(
-        IMemoryReader memory, IReadOnlyList<MemoryRegion> imageRegions, ModuleRange module, out string report)
+        IMemoryReader memory, IReadOnlyList<MemoryRegion> imageRegions, ModuleRange module, out string report, bool search = true)
     {
         var layout = GameBuildOffsetsTable.Layout;
         var data = ModuleLocator.WritableRegionsAt(imageRegions, module.Base);
         var pointers = DataPointers(memory, data, module);
 
-        long? gWord = FindGameObjectPointer(memory, pointers, layout, out string misses);
-        if (gWord is not { } g)
+        long? gWord = FindGameObjectPointer(memory, pointers, module, layout, search, out string misses);
+        if (gWord is not { } g || !PoolContainer.TryReadU64(memory, g, out ulong gObject))
         {
             report = $"game object not found ({pointers.Count} data pointers checked; {misses})";
             return null;
         }
 
-        long? table = layout.Acd is { } acd ? FindAttributeTable(memory, imageRegions, module, acd) : null;
-        report = $"game object at RVA 0x{g - module.Base:X}, attribute names " +
+        var containers = GameObjectContainers.Resolve(memory, (long)gObject, layout, out string containerReport);
+        var fields = GameObjectFields.Resolve(memory, (long)gObject, containers, module.Contains, out string fieldReport);
+        long? table = containers.Acd is { } acd ? FindAttributeTable(memory, imageRegions, module, acd) : null;
+        report = $"game object at RVA 0x{g - module.Base:X}{misses}, {containerReport}, {fieldReport}, attribute names " +
                  (table is { } t ? $"at RVA 0x{t - module.Base:X}" : "not found");
-        return layout with
+        return containers with
         {
             GameObjectPointerRva = g - module.Base,
-            Acd = table is { } found && layout.Acd is { } a ? a with { AttributeTableRva = found - module.Base } : null,
+            GameFields = fields,
+            Acd = table is { } found && containers.Acd is { } a ? a with { AttributeTableRva = found - module.Base } : null,
         };
     }
 
@@ -69,28 +78,42 @@ public static class BuildOffsetsDiscovery
         return pointers;
     }
 
-    // G+0xAB0 holds a pointer to the ACD container pointer; the container starts with its name (§4). The scene and actor
-    // container pointers must be there too. <paramref name="misses"/> counts the near misses, for the log.
+    // G holds the game's named pool containers (research/client-memory.md §6): the ACD container behind a pointer at
+    // G+0xAB0 in every build so far, which is tried first. When an update moved it, every data pointer is tried as G with
+    // its named containers searched anywhere in G, the pointers nearest the last known RVA first, so the search usually
+    // ends at once. <paramref name="note"/> tells the log when the slow search was needed.
     private static long? FindGameObjectPointer(
-        IMemoryReader memory, Dictionary<ulong, long> pointers, GameBuildOffsets layout, out string misses)
+        IMemoryReader memory, Dictionary<ulong, long> pointers, ModuleRange module, GameBuildOffsets layout, bool search, out string note)
     {
-        misses = "no ACD layout";
-        if (layout.Acd is not { } acd) return null;
+        note = "";
+        if (layout.Acd is not { } acd) { note = " (no ACD layout)"; return null; }
         var name = new byte[AcdContainerName.Length];
-        long? best = null;
-        int named = 0, noScene = 0, noActor = 0;
+        long? best = null, unnamed = null;
         foreach (var (g, at) in pointers)
         {
             if (!PoolContainer.TryReadU64(memory, (long)g + acd.Pool.ContainerOffset, out ulong cell) || cell == 0) continue;
             if (!PoolContainer.TryReadU64(memory, (long)cell, out ulong container) || container == 0) continue;
             if (!memory.TryRead((long)container, name, name.Length) || !name.AsSpan().SequenceEqual(AcdContainerName)) continue;
-            named++;
-            if (!PoolContainer.TryReadU64(memory, (long)g + layout.Scene.ContainerOffset, out ulong scene) || scene == 0) { noScene++; continue; }
-            if (!PoolContainer.TryReadU64(memory, (long)g + layout.Actor.ContainerOffset, out ulong actor) || actor == 0) { noActor++; continue; }
-            if (best is null || at < best) best = at;
+            if (GameObjectContainers.HoldsPools(memory, (long)g)) { if (best is null || at < best) best = at; }
+            // The other containers renamed: G still, read with the known offsets (as before names were used).
+            else if (unnamed is null || at < unnamed) unnamed = at;
         }
-        misses = $"{named} lead to ActorCommonData, {noScene} of them without a scene container, {noActor} without an actor container";
-        return best;
+        if (best is not null) return best;
+        if (unnamed is not null) { note = " (RActors or Scenes not found by name)"; return unnamed; }
+        if (!search) { note = " (not at the known offset; not searched)"; return null; }
+
+        long hint = module.Base + GameBuildOffsetsTable.GameObjectRvaHint;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        int tried = 0;
+        foreach (var (g, at) in pointers.OrderBy(p => Math.Abs(p.Value - hint)))
+        {
+            tried++;
+            if (!GameObjectContainers.HoldsPools(memory, (long)g)) continue;
+            note = $" (searched: {tried} pointers, {clock.ElapsedMilliseconds} ms)";
+            return at;
+        }
+        note = $" (no pointer leads to the named pools; {tried} tried)";
+        return null;
     }
 
     // The descriptor array: entry i is attribute id i (u32 at +0), with a pointer to its name at AttributeNameOffset.

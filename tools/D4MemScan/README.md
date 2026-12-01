@@ -42,6 +42,8 @@ D4MemScan scene-route --defs <definitions.json> [--install <dir>] [--compare]
 D4MemScan actors --defs <definitions.json> [--install <dir>] [--range <units>] [--watch <seconds>] [--match <name-regex>] [--interval-ms <ms>] [--words <hex,hex>]
 D4MemScan acd --defs <definitions.json> [--install <dir>] [--all] [--range <units>] [--match <name-regex>] [--watch <seconds>] [--interval-ms <ms>] [--names <attribute-regex>] [--slot-words <hex,hex>]
 D4MemScan layout --defs <definitions.json> [--install <dir>] [--shift <hex>]
+D4MemScan containers --defs <definitions.json> [--install <dir>] [--span <hex>]
+D4MemScan gcheck --defs <definitions.json> [--install <dir>]
 D4MemScan waypoints --defs <definitions.json> [--install <dir>] [--locale deDE] [--live] [--scan [--min N] [--saved] [--watch <seconds>]]
 D4MemScan markers --defs <definitions.json> [--install <dir>] [--locale deDE] [--match <regex>] [--watch <seconds>]
 ```
@@ -136,6 +138,19 @@ the repo.
     update it names any field that moved and where to), then with every field shifted by `--shift` (default 0x10), which
     must read MOVED back to the real offsets. Live 2026-10-01 (town, 239 RActors, 121 ACDs): all seven fields found back
     in 56 ms. `layout --defs data/definitions.json`.
+
+    **After a game update, run these three first** (the game in the world, not in a menu): `layout`, `containers`, `gcheck`.
+
+    - **`containers`** lists every pointer in the game object G (and one pointer further, `[G+0x…]`) whose target is a
+      named pool container ("RActors", "Scenes", "ActorCommonData", "Lights", …) or has a pool header, with the header words.
+      `--span` bounds the bytes of G read (default 0x2000). Live 2026-12-01 (3.3.0.74415) it showed "RActors" and
+      "Scenes" 8 bytes up (G+0xB70, G+0xC10), which the app now finds by name (`GameObjectContainers`).
+    - **`gcheck`** runs every reader that starts at G once (currencies, local slot, world tier, completed quests, map view,
+      world-tier menu, world states, map markers) with the offsets discovery found and prints each result; `null` marks a
+      reader the update broke. Also prints the cinders' and hearts' eCurrencyType from the game files, whether the RActor,
+      scene and ACD pools open (chunk table, stride, slots), and each scene slot's CScene record (scene, rotation length,
+      position, DRLG flag, exit masks): in the open world the records read drlg 0 with grid-aligned positions, in a dungeon
+      drlg 1 with matching exit masks.
 
 11. **`conversations`** — searches the module data for the playing-conversation list and the dialogue menu
     (`D4Memory.Ui.ConversationDiscovery`) every 2 s until both are found, then prints their contents on each change. Talk

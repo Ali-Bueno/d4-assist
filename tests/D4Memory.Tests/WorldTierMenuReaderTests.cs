@@ -4,7 +4,7 @@ namespace D4Memory.Tests;
 
 public class WorldTierMenuReaderTests
 {
-    // research/client-memory.md §4, world tier: [[G + 0xC78] + 0x3F0] is set while the statue's menu is open.
+    // research/client-memory.md §4, world tier: [[G + 0xC70] + 0x3F0] (0xC78 before build 3.3.0) is set while the statue's menu is open.
     private const long ModuleBase = 0x7FF600000000, GameObjectRva = 0x3649A38, G = 0x10000000, Ui = 0x20000000;
 
     [Theory]
@@ -15,7 +15,7 @@ public class WorldTierMenuReaderTests
         var memory = new FakeMemoryReader();
         memory.AddRegion(ModuleBase + GameObjectRva, BitConverter.GetBytes(G));
         var g = new byte[0x1000];
-        BitConverter.GetBytes(Ui).CopyTo(g, 0xC78);
+        BitConverter.GetBytes(Ui).CopyTo(g, 0xC70);
         memory.AddRegion(G, g);
         var ui = new byte[0x400];
         BitConverter.GetBytes(pointer).CopyTo(ui, 0x3F0);

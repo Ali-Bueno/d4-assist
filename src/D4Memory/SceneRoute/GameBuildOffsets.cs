@@ -86,6 +86,9 @@ public sealed record GameBuildOffsets(
     /// <summary>The RActor slot's fields; checked live by LayoutDiscovery.</summary>
     public RActorFields ActorFields { get; init; } = RActorFields.Known;
 
+    /// <summary>The plain fields of G the readers use; placed by BuildOffsetsDiscovery (GameObjectFields).</summary>
+    public GameObjectFields GameFields { get; init; } = GameObjectFields.Known;
+
     /// <summary>Where a scene slot's CScene record starts (its snoScene, the matcher's `a`); checked live by LayoutDiscovery.</summary>
     public int SceneRecordOffset { get; init; } = SceneRouteReader.SnoSceneOffsetInSlot;
 }
@@ -93,6 +96,9 @@ public sealed record GameBuildOffsets(
 /// <summary>The structure layout the game's memory is read with; the addresses in it are found per build.</summary>
 public static class GameBuildOffsetsTable
 {
+    /// <summary>G's pointer RVA in the last build checked (3.3.0.74415); only orders the search when G moved, never trusted.</summary>
+    public const long GameObjectRvaHint = 0x3665EF8;
+
     /// <summary>
     /// Offsets inside the game's structures, from build 3.2.1.73552 (research/client-memory.md §1, §4, §5). They survive
     /// small updates; the addresses (RVAs) don't, so they are 0 here and <see cref="BuildOffsetsDiscovery"/> fills them
@@ -107,8 +113,9 @@ public static class GameBuildOffsetsTable
             ShiftOffset: 0x2B0,
             MaskOffset: 0x2B4,
             ChunkTableOffset: 0x120),
-        Scene: new PoolParameters(ContainerOffset: 0xC18, StrideBase: 0x92F),
-        Actor: new PoolParameters(ContainerOffset: 0xB78, StrideBase: 0xC27),
+        // Found by name in G at every session (GameObjectContainers); these are build 3.3.0.74415's.
+        Scene: new PoolParameters(ContainerOffset: 0xC10, StrideBase: 0x92F),
+        Actor: new PoolParameters(ContainerOffset: 0xB70, StrideBase: 0xC27),
         CSceneVtableRva: 0,
         Acd: new AcdOffsets(
             Pool: new PoolParameters(ContainerOffset: 0xAB0, StrideBase: 0x627, ContainerBehindPointer: true),

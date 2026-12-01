@@ -487,6 +487,46 @@ app keeps only the structure layout (`GameBuildOffsetsTable.Layout`) and finds t
 - The screen registry (§5) and the player record (§3) were already found by content.
 - Build 3.2.1.73552's RVAs stay in this file (§1, §4, §5) for reference.
 
+**Build 3.3.0.74415 (season, live 2026-12-01, TimeDateStamp 0x6AFB6217): the first update that moved structure offsets.**
+G's RVA 0x3665EF8 and the attribute table 0x36C4C40 were found as before, but the app read no actor or scene (issue #9:
+`Layout: pools unreadable`, `Self-check: Actors FAILED`, the guide blocked by a false "difficulty statue" menu, F2
+unreadable). What moved, found with `D4MemScan containers` and `gcheck`:
+- **G's containers:** "RActors" G+0xB78 → **0xB70**, "Scenes" 0xC18 → **0xC10**; "ActorCommonData" stayed behind a pointer
+  at 0xAB0. Every container in G starts with its ASCII name (G+0xAF8 "Splines", 0xB60 "Lights", 0xB70 "RActors", 0xC10
+  "Scenes", 0xC80 "CWorlds", 0xD08 "Decals", …), held directly or behind one pointer, and the pool header (capacity
+  2^shift at +0x100, shift/mask at +0x2B0) is the same in all of them.
+- **G's plain fields** moved with the container after them: the map object (map view, world-tier menu) 0xC78 → **0xC70**
+  (still "Scenes" + 0x60). The world tier 0x990, world states 0xA58 and player block 0xA80 (before "ActorCommonData")
+  stayed. The old 0xC78 pointer is another object whose +0x3F0 is set, so the statue menu read as open all the time.
+- **Currencies:** the array moved in the player slot, + 0x7688 → **+ 0x7788**, and grew 98 → 99 entries. Each entry is
+  {i64 amount, u32 0, u32 0x7FF7}, the entry before it holds 0xFFFFFFFF. The cinders (25) and hearts (66) kept their
+  eCurrencyType (ItemDefinition.eCurrencyType in the 3.3.0 files). Gold 1,687,062,703 matched the inventory.
+- **Unchanged:** RActor and ACD slot fields (`layout`: all seven as known), strides (RActor 0xCA0, scene 0x950, ACD 0x650
+  from the known stride bases), the player record, the screen registry (91/91), waypoints (36), completed quests (447),
+  world states (788), the map-marker list, the CScene record (`gcheck` in Nahantu's open world: 7 scene slots, scene SNO
+  at slot + 0x168, unit rotation at +80, grid positions at +96 such as (480,96) for S06_E02 around the player at
+  (514,132); drlg 0 as expected outside a dungeon). Not seen in a dungeon yet.
+
+**How the app survives the next one** (2026-12-01): nothing in G is read at a fixed offset any more.
+- `GameObjectContainers` (D4Memory/SceneRoute): the RActor, scene and ACD containers are looked up **by name** in G's first
+  0x2000 bytes at every discovery (direct or behind a pointer); the pool header offsets are checked on the three
+  containers (shift/mask pair and capacity = 2^shift) and searched in their first 0x400 bytes when they fail.
+- `BuildOffsetsDiscovery`: G is first tried with the ACD container at its known offset in **every** image copy; only when
+  no copy has it there, every data pointer is tried as G (`HoldsPools`), nearest the last known RVA first: 2.1 s for G
+  in the image with a hint 0x30000 off, 48 s through a copy without G (the app then never searches that copy again).
+- `GameObjectFields`: the plain fields of G keep their distance to a named container (world tier, world states and the
+  player block to "ActorCommonData", the map object to "Scenes"), and are checked by shape (a world-state pool with
+  blocks; a player block whose slot carries its index and the local hotbar), searched ±0x100 around that place when the
+  check fails. The world tier and the map object only follow their container: the tier has no shape, and the map's zoom
+  and center mean nothing until the map was opened, so a search could land on the 0xC78 neighbour again.
+- A full search that found no G in a copy is not repeated for 10 minutes (a search in a loading screen can miss).
+- The pool header check accepts a capacity of any whole number of chunks (2^shift each).
+- `CurrencyReader`: the array is found in the slot by its entry shape (at least 80 entries), its length read from memory.
+  The app takes the cinders' and hearts' eCurrencyType from the game files (`CurrencyTypeReader`).
+- Still at fixed offsets, unchecked: the RActor gizmo state (+0x148), the CScene record's own fields, the attribute map
+  layout, the player block's inner layout (slot stride 0xF520, saved data +0xE0), the map object's inner fields (zoom
+  +0x2F4, menu +0x3F0). A change there shows in `gcheck` (null) or in a self-check.
+
 **Two copies of the image (live 2026-10-01, same build, a fresh game start).** `ModuleLocator.LocateAll` finds the exe's
 header at two bases: the image (`0x7FF636390000`) and a `MEM_MAPPED` view at a heap-like address (`0x2CA0A630000`). The
 view comes first in address order and its writable data holds a live-looking player record, but none of its ≈450,000 data

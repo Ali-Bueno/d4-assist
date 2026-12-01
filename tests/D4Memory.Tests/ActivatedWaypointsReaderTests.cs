@@ -6,7 +6,7 @@ namespace D4Memory.Tests;
 public class ActivatedWaypointsReaderTests
 {
     // research/client-memory.md §4: [G + 0xA80] → player block, slots at +0x1F8 every 0xF520, PlayerSavedData at slot + 0xE0
-    // (hotbar at +0, waypoints at +0x78); the map object at [G + 0xC78], zoom at +0x2F4, center at +0x2FC.
+    // (hotbar at +0, waypoints at +0x78); the map object at [G + 0xC70] (build 3.3.0), zoom at +0x2F4, center at +0x2FC.
     private const long ModuleBase = 0x7FF600000000, GameObjectRva = 0x3651918, Heap = 0x10000000;
     private const long GameObject = Heap, Block = Heap + 0x1000, MapObject = Heap + 0x800;
     private const int Temis = 1893662, Jirandai = 287458, GeaKul = 747179, Visionsende = 1936327;
@@ -68,7 +68,7 @@ public class ActivatedWaypointsReaderTests
     {
         var heap = new byte[0x1000 + 0x1F8 + 4 * 0xF520];
         BitConverter.GetBytes(Block).CopyTo(heap, 0xA80);
-        BitConverter.GetBytes(MapObject).CopyTo(heap, 0xC78);
+        BitConverter.GetBytes(MapObject).CopyTo(heap, 0xC70);
         BitConverter.GetBytes(zoom).CopyTo(heap, 0x800 + 0x2F4);
         BitConverter.GetBytes(574.93f).CopyTo(heap, 0x800 + 0x2FC);
         BitConverter.GetBytes(-267.57f).CopyTo(heap, 0x800 + 0x300);

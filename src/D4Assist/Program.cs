@@ -390,13 +390,22 @@ internal static class Program
         // Ctrl+Alt+Shift+G toggles the guide for keyboard players; the digits play the sound examples (below). Only while the
         // game is in front: the settings and exit keys (TrayApp) are the only ones that work everywhere.
         using var hotkeys = new GlobalHotkeys(SoundDemo.ExampleCount, GameWindowFocus.IsGameForeground, config.WalletKeyEnabled);
-        // F2: the helltide's cinders and Baneful Hearts, named as the game names them.
+        // F2: the helltide's cinders and Baneful Hearts, named as the game names them; their indexes from the game files.
+        var currencyTypes = new CurrencyTypeReader(store, schema);
+        int cindersType, heartsType;
+        lock (cascGate)
+        {
+            cindersType = currencyTypes.TypeOf(CindersItem) ?? D4Memory.Actors.CurrencyReader.Cinders;
+            heartsType = currencyTypes.TypeOf(HeartsItem) ?? D4Memory.Actors.CurrencyReader.BanefulHearts;
+        }
+        var walletItems = new Dictionary<int, string> { [cindersType] = CindersItem, [heartsType] = HeartsItem };
+        Console.WriteLine($"Currencies: cinders type {cindersType}, hearts type {heartsType}.");
         var wallet = new WalletAnnouncer(
             () => { IReadOnlyList<long>? amounts = null; session.Query(r => amounts = r.ReadCurrencies()); return amounts; },
-            type => WalletCurrencyItems.TryGetValue(type, out var item)
+            type => walletItems.TryGetValue(type, out var item)
                 ? StripGrammarTag(LockedText(cascGate, () => store.Text(SpeechLanguages.GameLocale(language.Current), "Item_" + item, "Name")))
                 : null,
-            speech, language, debug ? Console.WriteLine : null);
+            speech, language, debug ? Console.WriteLine : null, (cindersType, heartsType));
         hotkeys.WalletKeyPressed += wallet.Announce;
         // Ctrl+Alt+Shift+X: the level and the experience left to the next one. Always logged: a key press is rare.
         var experience = new ExperienceAnnouncer(
@@ -898,11 +907,8 @@ internal static class Program
     // A map marker as an object of the helltide list (HelltideObjects): its UI name ("Gequältes Geschenk der Geheimnisse"; the
     // Name label adds the cinder cost on a second line), its level area's name and the helltide's area, the territory and region
     // ("Auen von Fethis, Hawezar").
-    // The currencies F2 says, by eCurrencyType: the ItemDefinitions that name them (ItemDefinition.eCurrencyType).
-    private static readonly Dictionary<int, string> WalletCurrencyItems = new()
-    {
-        [D4Memory.Actors.CurrencyReader.Cinders] = "Helltide_Currency", [D4Memory.Actors.CurrencyReader.BanefulHearts] = "Helltide_BossSummon_Currency",
-    };
+    // The currencies F2 says: the ItemDefinitions that name them and give their eCurrencyType.
+    private const string CindersItem = "Helltide_Currency", HeartsItem = "Helltide_BossSummon_Currency";
 
     private static string? LockedText(object gate, Func<string?> read)
     {

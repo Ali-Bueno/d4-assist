@@ -213,16 +213,23 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
     {
         var misses = new List<string>();
         (GameBuildOffsets Offsets, ModuleRange Module, string Report)? partial = null;
-        var copies = modules.Select(m => new ModuleRange(m.Base, m.SizeOfImage)).OrderBy(m => m.Base == playerModule.Base ? 0 : 1);
-        foreach (var module in copies)
+        var copies = modules.Select(m => new ModuleRange(m.Base, m.SizeOfImage)).OrderBy(m => m.Base == playerModule.Base ? 0 : 1).ToList();
+        // First the known offsets in every copy (milliseconds); the search through every pointer (seconds, up to a minute in
+        // a copy without G) only when no copy has G where the layout says, after an update moved it (§6).
+        foreach (bool search in new[] { false, true })
         {
-            var offsets = OffsetsFor(process, regions, module, build, out string report);
-            misses.Add($"0x{module.Base:X}: {report}");
-            if (offsets is null) continue;
-            string found = $"addresses in 0x{module.Base:X}: {report}";
-            if (offsets.Acd is not null)
-                return (offsets, module, misses.Count > 1 ? $"{found} (passed over {string.Join("; ", misses[..^1])})" : found);
-            partial ??= (offsets, module, found);
+            misses.Clear();
+            foreach (var module in copies)
+            {
+                var offsets = OffsetsFor(process, regions, module, build, search, out string report);
+                misses.Add($"0x{module.Base:X}: {report}");
+                if (offsets is null) continue;
+                string found = $"addresses in 0x{module.Base:X}: {report}";
+                if (offsets.Acd is not null)
+                    return (offsets, module, misses.Count > 1 ? $"{found} (passed over {string.Join("; ", misses[..^1])})" : found);
+                partial ??= (offsets, module, found);
+            }
+            if (partial is not null) break;
         }
         return partial ?? (null, playerModule, string.Join("; ", misses));
     }
@@ -251,16 +258,27 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
     // The addresses hold for the whole build, so they are searched once per build and module copy and kept for later sessions.
     private static readonly Dictionary<(uint Build, long Base), GameBuildOffsets> DiscoveredByBuild = [];
 
+    // A copy the full search found nothing in, and when: not searched again for a while (a minute each time otherwise), but
+    // searched again later, since a search in a loading screen can miss the containers that are there in the world.
+    private static readonly Dictionary<(uint Build, long Base), DateTime> SearchedWithoutG = [];
+    private static readonly TimeSpan SearchAgainAfter = TimeSpan.FromMinutes(10);
+
     private static GameBuildOffsets? OffsetsFor(
-        ProcessReader process, IReadOnlyList<MemoryRegion> regions, ModuleRange module, uint build, out string report)
+        ProcessReader process, IReadOnlyList<MemoryRegion> regions, ModuleRange module, uint build, bool search, out string report)
     {
         lock (DiscoveredByBuild)
         {
             if (DiscoveredByBuild.TryGetValue((build, module.Base), out var known)) { report = "known"; return known; }
+            if (search && SearchedWithoutG.TryGetValue((build, module.Base), out var searched) && DateTime.UtcNow - searched < SearchAgainAfter)
+            {
+                report = "searched recently, no game object";
+                return null;
+            }
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            var offsets = BuildOffsetsDiscovery.Discover(process, regions, module, out report);
+            var offsets = BuildOffsetsDiscovery.Discover(process, regions, module, out report, search);
             report += $" ({clock.ElapsedMilliseconds} ms)";
             if (offsets is not null) DiscoveredByBuild[(build, module.Base)] = offsets;
+            else if (search) SearchedWithoutG[(build, module.Base)] = DateTime.UtcNow;
             return offsets;
         }
     }
@@ -562,20 +580,20 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
             .Where(found => found.Phase != 0).ToDictionary(found => found.Quest, found => found.Phase);
 
     public IReadOnlyList<int>? ReadActivatedWaypoints(IReadOnlySet<int> waypointLevelAreas) =>
-        _offsets is { } offsets ? ActivatedWaypointsReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, waypointLevelAreas) : null;
+        _offsets is { } offsets ? ActivatedWaypointsReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, waypointLevelAreas, offsets.GameFields) : null;
 
     public IReadOnlyList<long>? ReadCurrencies() =>
-        _offsets is { } offsets ? CurrencyReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva) : null;
+        _offsets is { } offsets ? CurrencyReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, offsets.GameFields) : null;
 
-    public MapView? ReadMapView() => _offsets is { } offsets ? MapViewReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva) : null;
+    public MapView? ReadMapView() => _offsets is { } offsets ? MapViewReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, offsets.GameFields) : null;
 
-    public int? ReadWorldTier() => _offsets is { } offsets ? WorldTierReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva) : null;
+    public int? ReadWorldTier() => _offsets is { } offsets ? WorldTierReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, offsets.GameFields) : null;
 
     public IReadOnlySet<int>? ReadCompletedQuests() =>
-        _offsets is { } offsets ? CompletedQuestsReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva) : null;
+        _offsets is { } offsets ? CompletedQuestsReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, offsets.GameFields) : null;
 
     public bool? ReadWorldTierMenuOpen() =>
-        _offsets is { } offsets ? WorldTierMenuReader.IsOpen(_process, _moduleBase, offsets.GameObjectPointerRva) : null;
+        _offsets is { } offsets ? WorldTierMenuReader.IsOpen(_process, _moduleBase, offsets.GameObjectPointerRva, offsets.GameFields) : null;
 
     private MapBountyTableReader? _mapBounties;
 
@@ -586,7 +604,7 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
     {
         if (_offsets is not { } offsets) return null;
         var conflicting = new List<int>();
-        var states = WorldStateReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, conflicting);
+        var states = WorldStateReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, conflicting, offsets.GameFields);
         foreach (int sno in conflicting)
             if (_worldStateConflictsLogged.Add(sno)) Console.WriteLine($"WORLD STATE {sno} held twice with different values; the later block's taken.");
         return states;

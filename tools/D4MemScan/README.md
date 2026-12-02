@@ -145,6 +145,9 @@ the repo.
       named pool container ("RActors", "Scenes", "ActorCommonData", "Lights", …) or has a pool header, with the header words.
       `--span` bounds the bytes of G read (default 0x2000). Live 2026-12-01 (3.3.0.74415) it showed "RActors" and
       "Scenes" 8 bytes up (G+0xB70, G+0xC10), which the app now finds by name (`GameObjectContainers`).
+    - **`codescan`** reads the containers' offsets in G from the game's code in the readable image view
+      (`CodeSignatures`): the functions that print "RActor with ID %d was not found!" or "<CScene: NOT FOUND>" load G and
+      then the container. `--strings <text>` lists the image's strings containing a text (to find more such messages).
     - **`gcheck`** runs every reader that starts at G once (currencies, local slot, world tier, completed quests, map view,
       world-tier menu, world states, map markers) with the offsets discovery found and prints each result; `null` marks a
       reader the update broke. Also prints the cinders' and hearts' eCurrencyType from the game files, whether the RActor,

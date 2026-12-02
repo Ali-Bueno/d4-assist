@@ -40,6 +40,26 @@ internal static class GCheckCommand
                     var q = new System.Numerics.Quaternion(BitConverter.ToSingle(r, o + 80), BitConverter.ToSingle(r, o + 84), BitConverter.ToSingle(r, o + 88), BitConverter.ToSingle(r, o + 92));
                     Console.WriteLine($"  scene slot {id:X}: {store.Name(sno) ?? sno.ToString()} |q| {q.Length():F3} pos ({BitConverter.ToSingle(r, o + 96):F0},{BitConverter.ToSingle(r, o + 100):F0}) drlg {BitConverter.ToInt32(r, o - 20)} exits {BitConverter.ToInt32(r, o - 44)}/{BitConverter.ToInt32(r, o + 420)}");
                 }
+            // The player record's fallback (PlayerRecordLayout.Find): from the player actors' positions in the RActor pool.
+            if (D4Memory.Pools.PoolContainer.TryOpen(process, b, offsets, offsets.Actor, out var actorPool))
+            {
+                var playerSnos = Scan.PlayerRecordLocator.PlayerActorSnos(store, schema);
+                var positions = new List<System.Numerics.Vector3>();
+                var slotBytes = new byte[offsets.ActorFields.Position + 12];
+                foreach (var (address, _) in actorPool.OccupiedSlots())
+                    if (process.TryRead(address, slotBytes, slotBytes.Length) && playerSnos.Contains(BitConverter.ToInt32(slotBytes, offsets.ActorFields.ActorSno)))
+                        positions.Add(new(BitConverter.ToSingle(slotBytes, offsets.ActorFields.Position), BitConverter.ToSingle(slotBytes, offsets.ActorFields.Position + 4),
+                            BitConverter.ToSingle(slotBytes, offsets.ActorFields.Position + 8)));
+                var (worldSno, _) = WorldResolver.Resolve(store, schema, install);
+                var sceneSnos = Scan.PlayerRecordLocator.SceneSnos(store, schema);
+                var buffer = new byte[D4Memory.Scan.RegionWindows.DefaultWindowBytes];
+                var hits = new List<string>();
+                foreach (var region in ModuleLocator.WritableRegionsAt(process.ImageRegions(), b))
+                    foreach (var (address, data) in D4Memory.Scan.RegionWindows.ReadRegion(process, region, buffer))
+                        foreach (var (at, layout) in D4Memory.Scan.PlayerRecordLayout.Find(data.Span, address, worldSno, playerSnos, sceneSnos, positions))
+                            hits.Add($"0x{at:X} {layout}");
+                Console.WriteLine($"Player record by actor position ({positions.Count} player actors): {(hits.Count == 0 ? "none" : string.Join("; ", hits.Distinct()))}");
+            }
             var currencies = CurrencyReader.Read(process, b, rva, f);
             Console.WriteLine($"Currencies: {(currencies is null ? "null" : $"gold {currencies[0]}, cinders {currencies[CurrencyReader.Cinders]}, hearts {currencies[CurrencyReader.BanefulHearts]}")}");
             Console.WriteLine($"Local slot: {(ActivatedWaypointsReader.LocalSlot(process, b, rva, f) is { } s ? $"0x{s:X}" : "null")}");

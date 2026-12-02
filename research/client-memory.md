@@ -537,6 +537,23 @@ unreadable). What moved, found with `D4MemScan containers` and `gcheck`:
 - Live after all of this (2026-12-01, Yarkey in the Varshan lair `Boss_WT3_Varshan`, a dungeon world): Addresses, Position,
   Actors, Attributes, Menus and Rooms ok (4 rooms, radar walls, the boss room); the map list's zoom and cursor jump read the
   map view at G+0xC70 (`WAYPOINT zoom 126 -> 417`).
+- Third pass (0.1.42, 2026-12-01), the single points left:
+  - **Player record** (§3): when the strict matcher finds none, the player actors' positions in the RActor pool (which needs
+    no player record) lead to it: a vec3 at one of them with the current world SNO, a player actor and a known scene within
+    64 bytes gives the record and its new layout (`PlayerRecordLayout.Find`, anchored on the rare world SNO). Live: it finds
+    the same record (RVA 0x342FF54) with the known layout (scene −16, world −12, actor −8).
+  - **Containers without names:** names first; then the offsets the game's own code reads (`CodeSignatures`): the mapped
+    view of the image holds much decrypted code (45 MB of 60 MB readable live); next to `lea reg,[rip+"RActor with ID %d
+    was not found!"]` the function loads G (`mov reg,[rip+G]`) and then `mov reg,[reg+0xB70]`. Live: RActors G+0xB70 ×3
+    (+ 0xC60 ×1), Scenes G+0xC10 ×1 and G+0xB70 ×1 from "<CScene: NOT FOUND>", "INVALID SCENE" and "Invalid Scene Info…"
+    (the RActor offset is taken first, so scenes get 0xC10); no ACD (the code reaches it through TLS). ~2 s, only when a
+    name is missing. Last, the pools are told apart by their slots (`GameObjectContainers.ByContent`), and G itself is
+    found as the object holding ≥ 10 pool containers. Only readable, non-executable pages are read.
+  - **Attribute table:** anchored on eight attribute names the app reads, not only `Gizmo_Has_Been_Operated`.
+  - **Diagnostics in the log:** the first self-check failure of a run writes `Diagnostics:` lines (G's named and pool
+    containers, each pool's table/stride/slots, every G reader) so a user's log alone shows what an update moved.
+  - Not given an alternative: the conversation layouts (a looser search could take a wrong list for the playing one and
+    mute the cues outside conversations), the pool's id field (+8, mask 0x7FFFF), the RActor gizmo state.
 - Still at fixed offsets, unchecked: the RActor gizmo state (+0x148), the CScene record's own fields (checked by
   `CSceneRecordMatcher` on every read), the attribute map layout, the player block's slot stride (0xF520) and saved data
   (+0xE0), the world-tier menu pointer (+0x3F0), the conversation node and option layouts. A change there shows in `gcheck`

@@ -32,31 +32,138 @@ public static class GameObjectContainers
     /// <param name="BehindPointer">True when G+Offset points to a pointer to the container.</param>
     public readonly record struct Found(long Offset, bool BehindPointer, long Container);
 
-    /// <summary>True when G points to the RActor, scene and ACD containers (by name) anywhere in its first bytes.</summary>
-    public static bool HoldsPools(IMemoryReader memory, long g)
+    /// <summary>True when G points to the RActor, scene and ACD containers (by name) anywhere in its first bytes; or, should an update
+    /// strip the names, to at least <see cref="MinUnnamedPools"/> containers with a pool header (G holds about 25).</summary>
+    public static bool HoldsPools(IMemoryReader memory, long g, bool unnamed = false, PoolLayout? header = null)
     {
         var words = ReadWords(memory, g);
         if (words.Length == 0) return false;
         // The RActor container is held directly in every build so far: one read per pointer word rules most candidates out.
-        if (Find(memory, words, ActorPoolName, behindPointer: false) is null
-            && Find(memory, words, ActorPoolName, behindPointer: true) is null) return false;
-        return FindAny(memory, words, ScenePoolName) is not null && FindAny(memory, words, AcdPoolName) is not null;
+        bool named = (Find(memory, words, ActorPoolName, behindPointer: false) ?? Find(memory, words, ActorPoolName, behindPointer: true)) is not null
+            && FindAny(memory, words, ScenePoolName) is not null && FindAny(memory, words, AcdPoolName) is not null;
+        return named || unnamed && PoolHeaders(memory, words, header ?? GameBuildOffsetsTable.Layout.Pool).Count >= MinUnnamedPools;
+    }
+
+    /// <summary>Pool containers G must hold to count as G without names.</summary>
+    public const int MinUnnamedPools = 10;
+
+    // Every pointer in G (or one pointer further) to a container whose header holds a chunk shift with its mask and capacity.
+    private static List<Found> PoolHeaders(IMemoryReader memory, ulong[] words, PoolLayout header)
+    {
+        var found = new List<Found>();
+        var bytes = new byte[HeaderSearchBytes];
+        for (int i = 0; i < words.Length; i++)
+            foreach (bool behind in new[] { false, true })
+            {
+                ulong p = words[i];
+                if (p is < MinPointer or > MaxPointer) continue;
+                if (behind && (!PoolContainer.TryReadU64(memory, (long)p, out p) || p is < MinPointer or > MaxPointer)) continue;
+                if (!memory.TryRead((long)p, bytes, bytes.Length) || !HeaderFits(bytes, header.ShiftOffset, header.CapacityOffset)) continue;
+                found.Add(new Found(i * 8L, behind, (long)p));
+            }
+        return found;
+    }
+
+    /// <summary>
+    /// Should an update strip the containers' names: which header-shaped container is which pool, by what its slots hold. The
+    /// RActor and ACD slots hold actor SNOs at their known offsets (≥ 80 % of the first slots), the scene slots a unit rotation
+    /// in their CScene record. Null for a pool no container shows.
+    /// </summary>
+    public static (Found? Actor, Found? Scene, Found? Acd) ByContent(
+        IMemoryReader memory, long g, GameBuildOffsets known, Func<int, bool> isActorSno)
+    {
+        var words = ReadWords(memory, g);
+        Found? actor = null, scene = null, acd = null;
+        double bestActor = 0, bestScene = 0, bestAcd = 0;
+        foreach (var candidate in PoolHeaders(memory, words, known.Pool))
+        {
+            var slots = FirstSlots(memory, candidate.Container, known.Pool);
+            if (slots.Count < MinSlotsToJudge) continue;
+            double Share(Func<byte[], bool> holds) => slots.Count(holds) / (double)slots.Count;
+            double a = Share(b => Fits(b, known.ActorFields.ActorSno, 4) && isActorSno(BitConverter.ToInt32(b, known.ActorFields.ActorSno)));
+            double c = Share(b => Fits(b, AcdFields.Known.ActorSno, 4) && isActorSno(BitConverter.ToInt32(b, AcdFields.Known.ActorSno)));
+            double r = Share(b => IsUnitRotation(b, known.SceneRecordOffset + SceneRotationInRecord));
+            if (a >= ContentAgreement && a > bestActor) (actor, bestActor) = (candidate, a);
+            if (c >= ContentAgreement && c > bestAcd && !(a > c)) (acd, bestAcd) = (candidate, c);
+            if (r >= ContentAgreement && r > bestScene) (scene, bestScene) = (candidate, r);
+        }
+        return (actor, scene, acd);
+    }
+
+    private const double ContentAgreement = 0.8;
+    private const int MinSlotsToJudge = 2, SlotsToJudge = 32, SlotBytes = 0x800;
+    private const int SceneRotationInRecord = 80; // CSceneRecordMatcher: the quaternion 80 bytes into the record
+
+    private static List<byte[]> FirstSlots(IMemoryReader memory, long container, PoolLayout header)
+    {
+        var slots = new List<byte[]>();
+        // The stride is not known for an unnamed pool: PoolContainer finds it by the slots' ids.
+        if (!PoolContainer.TryOpenAt(memory, container, header, strideBase: 0x100, out var pool)) return slots;
+        foreach (var (address, _) in pool.OccupiedSlots())
+        {
+            var bytes = new byte[(int)Math.Min(pool.Stride, SlotBytes)];
+            if (memory.TryRead(address, bytes, bytes.Length)) slots.Add(bytes);
+            if (slots.Count >= SlotsToJudge) break;
+        }
+        return slots;
+    }
+
+    private static bool Fits(byte[] b, int offset, int width) => offset >= 0 && offset + width <= b.Length;
+
+    private static bool IsUnitRotation(byte[] b, int at)
+    {
+        if (!Fits(b, at, 16)) return false;
+        float x = BitConverter.ToSingle(b, at), y = BitConverter.ToSingle(b, at + 4), z = BitConverter.ToSingle(b, at + 8), w = BitConverter.ToSingle(b, at + 12);
+        float length = MathF.Sqrt(x * x + y * y + z * z + w * w);
+        return float.IsFinite(length) && MathF.Abs(length - 1) < 0.01f;
     }
 
     /// <summary>
     /// The layout with the containers' offsets in G and the pool header offsets as the live game has them. A container not
     /// found keeps its known offset; the report names each one.
     /// </summary>
-    public static GameBuildOffsets Resolve(IMemoryReader memory, long g, GameBuildOffsets known, out string report)
+    public static GameBuildOffsets Resolve(
+        IMemoryReader memory, long g, GameBuildOffsets known, out string report, Func<int, bool>? isActorSno = null,
+        Func<IReadOnlyDictionary<string, List<(long Offset, int Count)>>>? codeOffsets = null)
     {
         var words = ReadWords(memory, g);
         var lines = new List<string>();
-        var actor = Apply(FindAny(memory, words, ActorPoolName), known.Actor, ActorPoolName, lines, out long? actorContainer);
-        var scene = Apply(FindAny(memory, words, ScenePoolName), known.Scene, ScenePoolName, lines, out long? sceneContainer);
+        Found? actorFound = FindAny(memory, words, ActorPoolName), sceneFound = FindAny(memory, words, ScenePoolName);
+        Found? acdFound = FindAny(memory, words, AcdPoolName);
+        // A name an update removed: the offset the game's own code reads (CodeSignatures), when a pool container sits there.
+        if ((actorFound is null || sceneFound is null) && codeOffsets?.Invoke() is { } code)
+        {
+            var headers = PoolHeaders(memory, words, known.Pool);
+            var taken = new HashSet<long>(new[] { actorFound, sceneFound, acdFound }.OfType<Found>().Select(f => f.Offset));
+            Found? FromCode(string pool)
+            {
+                if (!code.TryGetValue(pool, out var offsets)) return null;
+                foreach (var (offset, _) in offsets)
+                    if (!taken.Contains(offset) && headers.FirstOrDefault(h => h.Offset == offset) is { Container: > 0 } header)
+                    {
+                        taken.Add(offset);
+                        lines.Add($"{pool} read from the game's code");
+                        return header;
+                    }
+                return null;
+            }
+            actorFound ??= FromCode(ActorPoolName);
+            sceneFound ??= FromCode(ScenePoolName);
+        }
+        // A name an update removed: the pool is told by its slots (ByContent).
+        if ((actorFound is null || sceneFound is null || acdFound is null) && isActorSno is not null)
+        {
+            var (a, s, c) = ByContent(memory, g, known, isActorSno);
+            if (actorFound is null && a is not null) { actorFound = a; lines.Add("RActors told by content"); }
+            if (sceneFound is null && s is not null) { sceneFound = s; lines.Add("Scenes told by content"); }
+            if (acdFound is null && c is not null) { acdFound = c; lines.Add("ActorCommonData told by content"); }
+        }
+        var actor = Apply(actorFound, known.Actor, ActorPoolName, lines, out long? actorContainer);
+        var scene = Apply(sceneFound, known.Scene, ScenePoolName, lines, out long? sceneContainer);
         AcdOffsets? acd = known.Acd;
         long? acdContainer = null;
         if (acd is not null)
-            acd = acd with { Pool = Apply(FindAny(memory, words, AcdPoolName), acd.Pool, AcdPoolName, lines, out acdContainer) };
+            acd = acd with { Pool = Apply(acdFound, acd.Pool, AcdPoolName, lines, out acdContainer) };
 
         var containers = new[] { actorContainer, sceneContainer, acdContainer }.OfType<long>().ToList();
         var pool = CheckHeader(memory, containers, known.Pool, out string header);

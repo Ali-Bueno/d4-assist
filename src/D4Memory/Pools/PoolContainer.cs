@@ -73,7 +73,15 @@ public sealed class PoolContainer
         if (!TryReadU64(reader, moduleBase + offsets.GameObjectPointerRva, out ulong g) || g == 0) return false;
         if (!TryReadU64(reader, (long)g + parameters.ContainerOffset, out ulong p) || p == 0) return false;
         if (parameters.ContainerBehindPointer && (!TryReadU64(reader, (long)p, out p) || p == 0)) return false;
+        return TryOpenAt(reader, (long)p, layout, parameters.StrideBase, out pool);
+    }
 
+    /// <summary>Opens the container at <paramref name="container"/> directly (GameObjectContainers, to tell pools apart by content).</summary>
+    public static bool TryOpenAt(IMemoryReader reader, long container, PoolLayout layout, int strideBase, out PoolContainer pool)
+    {
+        pool = null!;
+        ulong p = (ulong)container;
+        var parameters = new PoolParameters(0, strideBase);
         if (!TryReadU32(reader, (long)p + layout.MaxIndexOffset, out uint maxIndexRaw)) return false;
         if (!TryReadU32(reader, (long)p + layout.ShiftOffset, out uint shiftRaw)) return false;
         if (!TryReadU32(reader, (long)p + layout.MaskOffset, out uint mask)) return false;

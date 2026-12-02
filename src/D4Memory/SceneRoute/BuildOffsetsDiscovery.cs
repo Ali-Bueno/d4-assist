@@ -20,7 +20,13 @@ namespace D4Memory.SceneRoute;
 public static class BuildOffsetsDiscovery
 {
     private static readonly byte[] AcdContainerName = Encoding.ASCII.GetBytes("ActorCommonData\0");
-    private static readonly byte[] KnownAttributeName = Encoding.ASCII.GetBytes("Gizmo_Has_Been_Operated\0");
+    // Names the attribute table is anchored on: the first in every build so far, the others in case an update renamed it. Each is
+    // an attribute the app reads (AcdFlagReader).
+    private static readonly byte[][] KnownAttributeNames = new[]
+    {
+        "Gizmo_Has_Been_Operated", "Gizmo_Disabled_By_Script", "ManuallyTrackedQuestSNO", "NPC_Has_Interact_Options",
+        "Conversation_Icon", "MinimapActive", "Invulnerable", "TeamID",
+    }.Select(n => Encoding.ASCII.GetBytes(n + "\0")).ToArray();
 
     // Heap pointers on x64 Windows user space; anything else in the module's data is not a pointer to G.
     private const ulong MinPointer = 0x10000, MaxPointer = 0x7FFF_FFFF_0000;
@@ -32,7 +38,8 @@ public static class BuildOffsetsDiscovery
     /// copies of the image tries them all without it first.
     /// </param>
     public static GameBuildOffsets? Discover(
-        IMemoryReader memory, IReadOnlyList<MemoryRegion> imageRegions, ModuleRange module, out string report, bool search = true)
+        IMemoryReader memory, IReadOnlyList<MemoryRegion> imageRegions, ModuleRange module, out string report, bool search = true,
+        Func<int, bool>? isActorSno = null)
     {
         var layout = GameBuildOffsetsTable.Layout;
         var data = ModuleLocator.WritableRegionsAt(imageRegions, module.Base);
@@ -45,7 +52,9 @@ public static class BuildOffsetsDiscovery
             return null;
         }
 
-        var containers = GameObjectContainers.Resolve(memory, (long)gObject, layout, out string containerReport);
+        long gRva = g - module.Base;
+        var containers = GameObjectContainers.Resolve(memory, (long)gObject, layout, out string containerReport, isActorSno,
+            () => CodeOffsets(memory, imageRegions, module, gRva));
         var fields = GameObjectFields.Resolve(memory, (long)gObject, containers, module.Contains, out string fieldReport);
         long? table = containers.Acd is { } acd ? FindAttributeTable(memory, imageRegions, module, acd) : null;
         report = $"game object at RVA 0x{g - module.Base:X}{misses}, {containerReport}, {fieldReport}, attribute names " +
@@ -56,6 +65,30 @@ public static class BuildOffsetsDiscovery
             GameFields = fields,
             Acd = table is { } found && containers.Acd is { } a ? a with { AttributeTableRva = found - module.Base } : null,
         };
+    }
+
+    // The containers' offsets the game's code reads (CodeSignatures), from every readable copy of the image: the running copy has
+    // the messages, a mapped view much of the decrypted code. Only run when a container's name is missing (seconds).
+    private static Dictionary<string, List<(long Offset, int Count)>> CodeOffsets(
+        IMemoryReader memory, IReadOnlyList<MemoryRegion> imageRegions, ModuleRange module, long gRva)
+    {
+        var image = CodeSignatures.ReadImage(memory, imageRegions.Where(r => r.AllocationBase == module.Base), module.Base, module.Size);
+        var merged = new Dictionary<string, Dictionary<long, int>>();
+        // Copies of the image: allocations spanning most of its size (not the DLLs' small images).
+        var copies = imageRegions.GroupBy(r => r.AllocationBase)
+            .Where(g => g.Max(r => r.Address + r.Size) - g.Key >= module.Size / 2 && g.Max(r => r.Address + r.Size) - g.Key <= module.Size * 2)
+            .Select(g => g.Key);
+        foreach (var copy in copies)
+        {
+            var code = CodeSignatures.ReadImage(memory, imageRegions.Where(r => r.AllocationBase == copy), copy, module.Size);
+            foreach (var (pool, offsets) in CodeSignatures.ContainerOffsets(code, image, gRva))
+                foreach (var (offset, count) in offsets)
+                {
+                    var counts = merged.TryGetValue(pool, out var c) ? c : merged[pool] = [];
+                    counts[offset] = counts.GetValueOrDefault(offset) + count;
+                }
+        }
+        return merged.ToDictionary(p => p.Key, p => p.Value.OrderByDescending(c => c.Value).Select(c => (c.Key, c.Value)).ToList());
     }
 
     /// <summary>Every heap-looking u64 in the module's writable data, by value, with the lowest address holding it.</summary>
@@ -105,13 +138,15 @@ public static class BuildOffsetsDiscovery
         long hint = module.Base + GameBuildOffsetsTable.GameObjectRvaHint;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         int tried = 0;
-        foreach (var (g, at) in pointers.OrderBy(p => Math.Abs(p.Value - hint)))
-        {
-            tried++;
-            if (!GameObjectContainers.HoldsPools(memory, (long)g)) continue;
-            note = $" (searched: {tried} pointers, {clock.ElapsedMilliseconds} ms)";
-            return at;
-        }
+        // By the containers' names first; then, should an update have stripped them, by how many pool containers G holds.
+        foreach (bool withoutNames in new[] { false, true })
+            foreach (var (g, at) in pointers.OrderBy(p => Math.Abs(p.Value - hint)))
+            {
+                tried++;
+                if (!GameObjectContainers.HoldsPools(memory, (long)g, withoutNames)) continue;
+                note = $" (searched{(withoutNames ? " without names" : "")}: {tried} pointers, {clock.ElapsedMilliseconds} ms)";
+                return at;
+            }
         note = $" (no pointer leads to the named pools; {tried} tried)";
         return null;
     }
@@ -125,7 +160,8 @@ public static class BuildOffsetsDiscovery
             foreach (var (address, window) in RegionWindows.ReadRegion(memory, region, buffer))
             {
                 var span = window.Span;
-                for (int from = 0, hit; (hit = span[from..].IndexOf(KnownAttributeName)) >= 0; from += hit + 1)
+                foreach (var knownName in KnownAttributeNames)
+                for (int from = 0, hit; (hit = span[from..].IndexOf(knownName)) >= 0; from += hit + 1)
                 {
                     int at = from + hit;
                     if (at > 0 && span[at - 1] != 0) continue; // a longer name that ends with this one

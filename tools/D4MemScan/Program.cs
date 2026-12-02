@@ -45,6 +45,7 @@ internal static class Program
                 "layout" => LayoutCommand.Run(rest),
                 "containers" => ContainersCommand.Run(rest),
                 "gcheck" => GCheckCommand.Run(rest),
+                "codescan" => CodeScanCommand.Run(rest),
                 "pose-snapshot" => PoseSnapshotCommand.Run(rest),
                 "pose-filter" => PoseFilterCommand.Run(rest),
                 "pose-context" => PoseContextCommand.Run(rest),

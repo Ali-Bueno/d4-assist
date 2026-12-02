@@ -107,3 +107,82 @@ public class GameObjectContainersTests
         return bytes;
     }
 }
+
+public class GameObjectContainersByContentTests
+{
+    // Should an update strip the containers' names, the pools are told apart by their slots: actor SNOs at the RActor's +0x5B8
+    // or the ACD's +0x50, a unit rotation 80 bytes into the scene slot's CScene record.
+    private const long G = 0x10000;
+    private const int ActorSno = 176832;
+    private static readonly GameBuildOffsets Known = GameBuildOffsetsTable.Layout;
+
+    [Fact]
+    public void Unnamed_pools_are_told_apart_by_what_their_slots_hold()
+    {
+        var memory = new FakeMemoryReader();
+        var g = new byte[GameObjectContainers.SearchSpan];
+        long next = 0x100000;
+        // Eight unrelated pools (their slots hold nothing the checks look for), then the three the app reads.
+        for (int i = 0; i < 8; i++) Pool(memory, g, 0x900 + i * 8, ref next, stride: 0x100, fill: (_, _) => { });
+        Pool(memory, g, 0xA40, ref next, stride: 0x600, fill: (slot, _) => BitConverter.GetBytes(ActorSno).CopyTo(slot, 0x5B8));
+        Pool(memory, g, 0xA48, ref next, stride: 0x100, fill: (slot, _) => BitConverter.GetBytes(ActorSno).CopyTo(slot, 0x50));
+        Pool(memory, g, 0xA50, ref next, stride: 0x400, fill: (slot, _) => BitConverter.GetBytes(1f).CopyTo(slot, Known.SceneRecordOffset + 80 + 12));
+        memory.AddRegion(G, g);
+
+        Assert.True(GameObjectContainers.HoldsPools(memory, G, unnamed: true));
+        Assert.False(GameObjectContainers.HoldsPools(memory, G));
+        var (actor, scene, acd) = GameObjectContainers.ByContent(memory, G, Known, sno => sno == ActorSno);
+
+        Assert.Equal(0xA40, actor?.Offset);
+        Assert.Equal(0xA48, acd?.Offset);
+        Assert.Equal(0xA50, scene?.Offset);
+    }
+
+    [Fact]
+    public void Without_names_the_game_codes_offsets_come_before_the_slots_content()
+    {
+        var memory = new FakeMemoryReader();
+        var g = new byte[GameObjectContainers.SearchSpan];
+        long next = 0x100000;
+        Pool(memory, g, 0xA40, ref next, stride: 0x100, fill: (_, _) => { });
+        Pool(memory, g, 0xA50, ref next, stride: 0x100, fill: (_, _) => { });
+        memory.AddRegion(G, g);
+        // The scene function's code reads both G+0xA40 and G+0xA50 once; the RActor one is taken first, so scenes get 0xA50.
+        var code = new Dictionary<string, List<(long Offset, int Count)>>
+        {
+            ["RActors"] = [(0xA40, 3)], ["Scenes"] = [(0xA40, 1), (0xA50, 1)],
+        };
+
+        var found = GameObjectContainers.Resolve(memory, G, Known, out string report, codeOffsets: () => code);
+
+        Assert.Equal(0xA40, found.Actor.ContainerOffset);
+        Assert.Equal(0xA50, found.Scene.ContainerOffset);
+        Assert.Contains("RActors read from the game's code", report);
+    }
+
+    // A pool container (header: capacity 1024 at +0x100, max index at +0x108, chunk table at +0x120, shift 10 and mask at +0x2B0)
+    // with four occupied slots in chunk 0 of table 0, each holding its own id at +8.
+    private static void Pool(FakeMemoryReader memory, byte[] g, int offsetInG, ref long next, int stride, Action<byte[], int> fill)
+    {
+        long container = next, chunks = next + 0x400, slots = next + 0x500;
+        next += 0x500 + 4L * 0x2000 + 0x1000;
+        var header = new byte[0x400];
+        BitConverter.GetBytes(1024u).CopyTo(header, 0x100);
+        BitConverter.GetBytes(3u).CopyTo(header, 0x108);
+        BitConverter.GetBytes(chunks).CopyTo(header, 0x120);
+        BitConverter.GetBytes(10u).CopyTo(header, 0x2B0);
+        BitConverter.GetBytes(0x3FFu).CopyTo(header, 0x2B4);
+        memory.AddRegion(container, header);
+        memory.AddRegion(chunks, BitConverter.GetBytes(slots));
+        var data = new byte[4 * 0x2000]; // PoolContainer reads the first slots at the largest stride it tries
+        for (int i = 0; i < 4; i++)
+        {
+            var slot = new byte[stride];
+            BitConverter.GetBytes((uint)i).CopyTo(slot, 8);
+            fill(slot, i);
+            slot.CopyTo(data, i * stride);
+        }
+        memory.AddRegion(slots, data);
+        BitConverter.GetBytes(container).CopyTo(g, offsetInG);
+    }
+}

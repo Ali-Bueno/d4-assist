@@ -78,8 +78,9 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
         Func<QuestSearchArea, IReadOnlyList<int>>? questsHere, ReadHealth? health, SwitchStateLog? switches,
         Func<int, IReadOnlyList<TileActor>>? tileGizmos, MapMarkerTracker? mapMarkers, Func<int, int?>? questOwner,
         QuestPhaseHistory? questHistory, Func<int, bool>? staysPut,
-        SceneLayerPlacement? layers)
+        SceneLayerPlacement? layers, PlayerRecordLayout? recordLayout = null)
     {
+        _recordLayout = recordLayout ?? PlayerRecordLayout.Known;
         _questOwner = questOwner;
         _staysPut = staysPut ?? (_ => false);
         _layers = layers ?? new SceneLayerPlacement(Console.WriteLine);
@@ -99,6 +100,10 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
         _module = module;
         _menus = menus;
         _positionAddress = positionAddress;
+        if (health is not null)
+            health.Diagnostics = () => _offsets is { } known
+                ? GameDiagnostics.Describe(_process, _moduleBase, known)
+                : ["no game object found: no pools, rooms or actors (see the Memory: line above)"];
     }
 
     /// <summary>Throws InvalidOperationException when the game isn't running, and GameUnreadableException with the reason when
@@ -159,6 +164,7 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
         string exePath = Path.Combine(installPath, ExecutableFileName);
         // A store that keeps the exe outside the data root: identify the module by the running game's own file.
         if (!File.Exists(exePath) && ProcessLocator.ExecutablePath() is { } runningExe) exePath = runningExe;
+        s_isActorSno ??= isActorSno;
         var regions = process.ImageRegions();
         var modules = ModuleLocator.LocateAll(regions, process, exePath);
         uint build = PeHeaderReader.ReadFromFile(exePath).TimeDateStamp;
@@ -174,6 +180,16 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
             if (hit is null) continue;
             (player, liveModule) = (hit, new ModuleRange(module.Base, module.SizeOfImage));
             break;
+        }
+        // An update that rearranged the player record: the player actors' positions in the RActor pool (found without the record)
+        // lead to it, and to its new layout (research/client-memory.md §3, §6).
+        var recordLayout = PlayerRecordLayout.Known;
+        if (player is null && FindMovedPlayerRecord(process, regions, modules, build, playerActorSnos, worldSno, sceneSnos) is { } moved)
+        {
+            (player, liveModule, recordLayout) = moved;
+            Console.WriteLine($"Memory: the player record moved its fields: scene {recordLayout.SceneSno}, world {recordLayout.WorldSno}, " +
+                $"actor {recordLayout.ActorSno} bytes from the position (known {PlayerRecordLayout.Known.SceneSno}, " +
+                $"{PlayerRecordLayout.Known.WorldSno}, {PlayerRecordLayout.Known.ActorSno}).");
         }
         if (player is not { } found)
         {
@@ -201,7 +217,40 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
             process, candidates, offsets, liveModule, found.PositionAddress, menus, readsFlags ?? (_ => false), found.ActorSno, questMarkers,
             conversations, build, ModuleLocator.WritableRegionsAt(regions, liveModule.Base), worldSno, questsHere, health, switches, tileGizmos, mapMarkers,
             questOwner, questHistory, staysPut,
-            layers);
+            layers, recordLayout);
+    }
+
+    private static (PlayerRecordHit Hit, ModuleRange Module, PlayerRecordLayout Layout)? FindMovedPlayerRecord(
+        ProcessReader process, IReadOnlyList<MemoryRegion> regions, List<MainModule> modules, uint build, IReadOnlySet<int> playerActorSnos,
+        int worldSno, IReadOnlySet<int> sceneSnos)
+    {
+        var buffer = new byte[RegionWindows.DefaultWindowBytes];
+        foreach (var module in modules)
+        {
+            var range = new ModuleRange(module.Base, module.SizeOfImage);
+            if (OffsetsFor(process, regions, range, build, search: false, out _) is not { } offsets) continue;
+            if (!PoolContainer.TryOpen(process, module.Base, offsets, offsets.Actor, out var pool)) continue;
+            var positions = new List<Vector3>();
+            var slot = new byte[offsets.ActorFields.Position + 12];
+            foreach (var (address, _) in pool.OccupiedSlots())
+            {
+                if (!process.TryRead(address, slot, slot.Length)) continue;
+                if (!playerActorSnos.Contains(BitConverter.ToInt32(slot, offsets.ActorFields.ActorSno))) continue;
+                positions.Add(new Vector3(BitConverter.ToSingle(slot, offsets.ActorFields.Position),
+                    BitConverter.ToSingle(slot, offsets.ActorFields.Position + 4), BitConverter.ToSingle(slot, offsets.ActorFields.Position + 8)));
+            }
+            if (positions.Count == 0) continue;
+            foreach (var region in ModuleLocator.WritableRegionsAt(regions, module.Base))
+                foreach (var (address, data) in RegionWindows.ReadRegion(process, region, buffer))
+                    foreach (var (at, layout) in PlayerRecordLayout.Find(data.Span, address, worldSno, playerActorSnos, sceneSnos, positions))
+                    {
+                        var around = new byte[PlayerRecordLayout.WindowBytes];
+                        if (!process.TryRead(at - PlayerRecordLayout.Reach, around, around.Length)) continue;
+                        var (scene, world, actor, position) = layout.Parse(around);
+                        return (new PlayerRecordHit(at, scene, world, actor, position, 0, 1), range, layout);
+                    }
+        }
+        return null;
     }
 
     // The game maps its image more than once (research/client-memory.md §6), and the copy that holds the game object pointer
@@ -267,6 +316,9 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
     // The addresses hold for the whole build, so they are searched once per build and module copy and kept for later sessions.
     private static readonly Dictionary<(uint Build, long Base), GameBuildOffsets> DiscoveredByBuild = [];
 
+    // Tells the pools apart by their slots should an update strip the containers' names (GameObjectContainers.ByContent).
+    private static Func<int, bool>? s_isActorSno;
+
     // The RActor and ACD pools open with these offsets (they always do in the world, where sessions start).
     private static bool PoolsOpen(IMemoryReader memory, long moduleBase, GameBuildOffsets offsets) =>
         PoolContainer.TryOpen(memory, moduleBase, offsets, offsets.Actor, out _)
@@ -296,7 +348,7 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
                 return null;
             }
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            var offsets = BuildOffsetsDiscovery.Discover(process, regions, module, out report, search);
+            var offsets = BuildOffsetsDiscovery.Discover(process, regions, module, out report, search, s_isActorSno);
             report += $" ({clock.ElapsedMilliseconds} ms)";
             if (offsets is not null) DiscoveredByBuild[(build, module.Base)] = offsets;
             else if (search) SearchedWithoutG[(build, module.Base)] = DateTime.UtcNow;
@@ -337,8 +389,18 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
         return null;
     }
 
+    // The player record's layout: the known one, or the one PlayerRecordLayout.Find derived after an update moved its fields.
+    private readonly PlayerRecordLayout _recordLayout;
+
     public PlayerState? ReadPlayer()
     {
+        if (_recordLayout != PlayerRecordLayout.Known)
+        {
+            var around = new byte[PlayerRecordLayout.WindowBytes];
+            if (!_process.TryRead(_positionAddress - PlayerRecordLayout.Reach, around, around.Length)) return null;
+            var (scene, _, _, position) = _recordLayout.Parse(around);
+            return new PlayerState(position.X, position.Y, position.Z, scene);
+        }
         var buffer = new byte[PlayerSampleWindow.WindowSize];
         long windowStart = _positionAddress - PlayerSampleWindow.PositionOffsetInWindow;
         if (!_process.TryRead(windowStart, buffer, buffer.Length)) return null;

@@ -40,6 +40,12 @@ public sealed class ReadHealth(Func<TimeSpan> clock, Action<string> log, Action<
         return new ReadHealth(() => watch.Elapsed, log, warn);
     }
 
+    /// <summary>What the current game session can read, written to the log once per run with the first failure
+    /// (GameDiagnostics): after a game update, the user's log alone shows what moved. Set by the session reader.</summary>
+    public Func<IEnumerable<string>>? Diagnostics { get; set; }
+
+    private bool _diagnosed;
+
     /// <summary>One read's outcome; <paramref name="detail"/> says why it failed. A read that worked once in this world
     /// stays good until the next one: a structure only moves with a game update, which restarts the game.</summary>
     public void Report(ReadCheck check, bool ok, string? detail = null)
@@ -70,6 +76,12 @@ public sealed class ReadHealth(Func<TimeSpan> clock, Action<string> log, Action<
         }
         if (line is not null) log(line);
         if (speak) warn(check);
+        if (!ok && line is not null && !_diagnosed && Diagnostics is { } describe)
+        {
+            _diagnosed = true;
+            try { foreach (var detailLine in describe()) log($"Diagnostics: {detailLine}"); }
+            catch (Exception e) when (e is not OutOfMemoryException) { log($"Diagnostics: failed: {e.Message}"); }
+        }
     }
 
     /// <summary>A new world opens its own reads: each check starts again (a failure is still spoken only once per run).</summary>

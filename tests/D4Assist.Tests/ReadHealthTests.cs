@@ -28,6 +28,23 @@ public class ReadHealthTests
     }
 
     [Fact]
+    public void TheFirstFailure_WritesWhatTheSessionCanRead_OncePerRun()
+    {
+        var probe = new Probe();
+        probe.Health.Diagnostics = () => ["RActor pool: unreadable", "Scene pool: table 2"];
+
+        probe.Health.Report(ReadCheck.Actors, ok: false, "the actor pool is unreadable");
+        probe.Now = TimeSpan.FromSeconds(20);
+        probe.Health.Report(ReadCheck.Actors, ok: false, "the actor pool is unreadable");
+        probe.Health.Report(ReadCheck.Rooms, ok: false, "unreadable");
+        probe.Now = TimeSpan.FromSeconds(40);
+        probe.Health.Report(ReadCheck.Rooms, ok: false, "unreadable");
+
+        Assert.Equal(["Diagnostics: RActor pool: unreadable", "Diagnostics: Scene pool: table 2"],
+            probe.Log.Where(line => line.StartsWith("Diagnostics:")));
+    }
+
+    [Fact]
     public void AFailure_PastItsGrace_IsLoggedAndSpokenOnce()
     {
         var probe = new Probe();

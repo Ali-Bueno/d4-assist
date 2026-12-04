@@ -521,8 +521,9 @@ public sealed class WaypointListBridge(
             // Helltide objects and goblins are small icons the cursor can point at only zoomed in.
             float farthestZoom = _mode switch { Mode.Objects or Mode.Goblins => HelltideMaxZoom, Mode.Whispers => WhisperMaxZoom, _ => MapProjection.MaxZoom };
             // Zooming out brings an entry into view when the map is only zoomed in too far (whispers; the map menu's lists, user
-            // request 2026-11-06); one out of view even zoomed out all the way takes a stopover (below).
-            if (farthestZoom >= MapProjection.MaxZoom && MapProjection.ToClient(view, entry.X, entry.Y, size.Width, size.Height, TargetInset) is null
+            // request 2026-11-06; helltide objects as far as their icons show, user request 2026-12-04: a chest 165 units off at
+            // the closest zoom was "zoom out" instead); one out of view even zoomed out all the way takes a stopover (below).
+            if (MapProjection.ToClient(view, entry.X, entry.Y, size.Width, size.Height, TargetInset) is null
                 && MapProjection.ToClient(view with { Zoom = farthestZoom }, entry.X, entry.Y, size.Width, size.Height, TargetInset) is not null)
                 view = ZoomOut(entry, view, size);
             if (view.Zoom > farthestZoom)

@@ -83,8 +83,12 @@ public sealed class WaypointListBridge(
     private enum Mode { Waypoints, EventsMenu, Regions, Objects, Whispers, Goblins, MapMenu, Places }
 
     // Zoomed farther out than this the map shows the helltide's objects as no icon the cursor can point at (live 2026-10-25:
-    // gifts said at zoom 1100, not at 1934 or 3046; the steps between are 1100 and 1934).
-    private const float HelltideMaxZoom = 1500f;
+    // gifts said at zoom 1100, not at 1934 or 3046; the steps between are 1100 and 1934). Since 3.3.0.74415 the steps are 126, 417,
+    // 1001, 1877, 3046, and at 1001 the map drew the helltide as dots only (screenshot 2026-12-04), at 417 every chest's icon.
+    private const float HelltideMaxZoom = 700f;
+
+    // The treasure goblins' icons: as the helltide's before 3.3.0 (not measured again).
+    private const float GoblinMaxZoom = 1500f;
 
     // How far out the game still names a whisper under the cursor is not measured yet: no limit until the live test says otherwise.
     private const float WhisperMaxZoom = MapProjection.MaxZoom;
@@ -519,7 +523,7 @@ public sealed class WaypointListBridge(
                 return;
             }
             // Helltide objects and goblins are small icons the cursor can point at only zoomed in.
-            float farthestZoom = _mode switch { Mode.Objects or Mode.Goblins => HelltideMaxZoom, Mode.Whispers => WhisperMaxZoom, _ => MapProjection.MaxZoom };
+            float farthestZoom = _mode switch { Mode.Objects => HelltideMaxZoom, Mode.Goblins => GoblinMaxZoom, Mode.Whispers => WhisperMaxZoom, _ => MapProjection.MaxZoom };
             // Zooming out brings an entry into view when the map is only zoomed in too far (whispers; the map menu's lists, user
             // request 2026-11-06; helltide objects as far as their icons show, user request 2026-12-04: a chest 165 units off at
             // the closest zoom was "zoom out" instead); one out of view even zoomed out all the way takes a stopover (below).
@@ -529,7 +533,7 @@ public sealed class WaypointListBridge(
             if (view.Zoom > farthestZoom)
             {
                 log?.Invoke($"WAYPOINT {entry.Name}: zoom {view.Zoom:F0} too far out for the helltide's icons");
-                if (ZoomIn(entry, view, size) is not { } zoomed)
+                if (ZoomIn(entry, view, size, farthestZoom) is not { } zoomed)
                 {
                     speech.Output(string.Format(HelltideStrings.For(language.Current).ZoomInFormat, entry.Name), interrupt: true);
                     return;
@@ -583,11 +587,11 @@ public sealed class WaypointListBridge(
         speech.Output(string.Format(HelltideStrings.For(language.Current).NotEnteredFormat, RegionName(region)), interrupt: true);
     }
 
-    // Zoomed out past HelltideMaxZoom the cursor can't point at a helltide object: the wheel zooms in a step at a time, with the
-    // cursor kept on the object in case the map zooms about it. A wheel turn that zooms out reverses the direction once. Null when
+    // Zoomed out past HelltideMaxZoom (goblins: GoblinMaxZoom) the cursor can't point at a helltide object: the wheel zooms in a
+    // step at a time, with the cursor kept on the object in case the map zooms about it. A wheel turn that zooms out reverses the direction once. Null when
     // the map didn't get close enough.
-    private MapView? ZoomIn(WaypointEntry entry, MapView view, (int Width, int Height) size) =>
-        Zoom(entry, view, size, inward: true, v => v.Zoom <= HelltideMaxZoom, out var zoomed) ? zoomed : null;
+    private MapView? ZoomIn(WaypointEntry entry, MapView view, (int Width, int Height) size, float farthest) =>
+        Zoom(entry, view, size, inward: true, v => v.Zoom <= farthest, out var zoomed) ? zoomed : null;
 
     // Out until the entry is in view or the map is out all the way (or stops answering); the view it ended on.
     // With all, out all the way.

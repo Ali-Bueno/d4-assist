@@ -88,12 +88,12 @@ public class WaypointListBridgeTests
     [Fact]
     public void Shift_F2_lists_the_helltide_objects_the_map_marks_nearest_first()
     {
-        var (bridge, keys, speech, mouse) = Create([GeaKul], view: new MapView(681.64f, -410.26f, 1100f), helltidePlace: Helltide);
+        var (bridge, keys, speech, mouse) = Create([GeaKul], view: new MapView(681.64f, -410.26f, 417.6f), helltidePlace: Helltide);
         bridge.OnMapMarkers([
             new MarkedActor(Cultist, 690, -410, 0, 1, 10),
-            new MarkedActor(Gift, 700, -410, 0, 1, 11),
-            new MarkedActor(Ritual, 681.64f, -440, 0, 1, 11),
-            new MarkedActor(Gift, 700.2f, -410.1f, 0, 1, 11), // the same gift twice
+            new MarkedActor(Gift, 700, -410, 0, 1, 11, 0xB0),
+            new MarkedActor(Ritual, 681.64f, -440, 0, 1, 11, 0xB0),
+            new MarkedActor(Gift, 700.2f, -410.1f, 0, 1, 11, 0xB0), // the same gift twice
         ]);
 
         keys.OpenHelltide();
@@ -114,14 +114,14 @@ public class WaypointListBridgeTests
     {
         var view = new MapView(681.64f, -410.26f, MapProjection.MaxZoom);
         var (bridge, keys, speech, mouse) = Create([GeaKul], readView: () => view, helltidePlace: Helltide);
-        mouse.Scrolled = notches => view = view with { Zoom = view.Zoom == MapProjection.MaxZoom ? 1934f : 1100f };
-        bridge.OnMapMarkers([new MarkedActor(Gift, 781, -410, 0, 1, 11)]);
+        mouse.Scrolled = notches => view = view with { Zoom = view.Zoom == MapProjection.MaxZoom ? 1877f : 417.6f };
+        bridge.OnMapMarkers([new MarkedActor(Gift, 781, -410, 0, 1, 11, 0xB0)]);
 
         keys.OpenHelltide();
         keys.Enter();
 
         Assert.Equal([1, 1], mouse.Notches);
-        Assert.Equal(1100f, view.Zoom);
+        Assert.Equal(417.6f, view.Zoom);
         Assert.Equal(MapProjection.ToClient(view, 781, -410, 1920, 1080), mouse.Moved);
         Assert.StartsWith("Cursor on Tortured Gift of Mysteries", speech.Last);
         Assert.False(keys.ListKeys);
@@ -132,10 +132,10 @@ public class WaypointListBridgeTests
     public void A_helltide_object_too_far_takes_a_stopover_chosen_zoomed_out_never_the_waypoint_the_player_is_at_and_is_led_to()
     {
         MapPlaceChoice? chosen = null;
-        var view = new MapView(681.64f, -410.26f, 1100f);
+        var view = new MapView(681.64f, -410.26f, 417.6f);
         var (bridge, keys, speech, mouse) = Create([GeaKul, Zarbinzet], readView: () => view, helltidePlace: Helltide, placeChosen: c => chosen = c);
-        mouse.Scrolled = notches => view = view with { Zoom = notches < 0 ? MapProjection.MaxZoom : 1100f };
-        bridge.OnMapMarkers([new MarkedActor(Gift, -700, 1200, 0, 1, 11)]);
+        mouse.Scrolled = notches => view = view with { Zoom = notches < 0 ? MapProjection.MaxZoom : 417.6f };
+        bridge.OnMapMarkers([new MarkedActor(Gift, -700, 1200, 0, 1, 11, 0xB0)]);
 
         keys.OpenHelltide();
         keys.Enter();
@@ -149,16 +149,16 @@ public class WaypointListBridgeTests
     [Fact]
     public void A_wheel_that_zooms_out_is_turned_the_other_way()
     {
-        var view = new MapView(681.64f, -410.26f, 1934f);
+        var view = new MapView(681.64f, -410.26f, 1877f);
         var (bridge, keys, _, mouse) = Create([GeaKul], readView: () => view, helltidePlace: Helltide);
-        mouse.Scrolled = notches => view = view with { Zoom = notches > 0 ? MapProjection.MaxZoom : 1100f };
-        bridge.OnMapMarkers([new MarkedActor(Gift, 781, -410, 0, 1, 11)]);
+        mouse.Scrolled = notches => view = view with { Zoom = notches > 0 ? MapProjection.MaxZoom : 417.6f };
+        bridge.OnMapMarkers([new MarkedActor(Gift, 781, -410, 0, 1, 11, 0xB0)]);
 
         keys.OpenHelltide();
         keys.Enter();
 
         Assert.Equal([1, -1], mouse.Notches);
-        Assert.Equal(1100f, view.Zoom);
+        Assert.Equal(417.6f, view.Zoom);
         Assert.NotNull(mouse.Moved);
     }
 
@@ -167,15 +167,15 @@ public class WaypointListBridgeTests
     [Fact]
     public void A_target_under_the_players_icon_zooms_in_until_they_part()
     {
-        var view = new MapView(681.64f, -410.26f, 1100f);
+        var view = new MapView(681.64f, -410.26f, 417.6f);
         var (bridge, keys, speech, mouse) = Create([GeaKul], readView: () => view, helltidePlace: Helltide);
-        mouse.Scrolled = notches => view = view with { Zoom = view.Zoom == 1100f ? 417.6f : 125.6f };
-        bridge.OnMapMarkers([new MarkedActor(Gift, 700, -410, 0, 1, 11)]); // 18 units off
+        mouse.Scrolled = notches => view = view with { Zoom = 125.6f };
+        bridge.OnMapMarkers([new MarkedActor(Gift, 700, -410, 0, 1, 11, 0xB0)]); // 18 units off
 
         keys.OpenHelltide();
         keys.Enter();
 
-        Assert.Equal([1, 1], mouse.Notches);
+        Assert.Equal([1], mouse.Notches);
         Assert.Equal(MapProjection.ToClient(view, 700, -410, 1920, 1080), mouse.Moved);
         Assert.StartsWith("Cursor on Tortured Gift of Mysteries", speech.Last);
     }
@@ -183,9 +183,9 @@ public class WaypointListBridgeTests
     [Fact]
     public void A_target_no_zoom_can_part_from_the_player_is_pointed_at_as_it_is()
     {
-        var view = new MapView(681.64f, -410.26f, 1100f);
+        var view = new MapView(681.64f, -410.26f, 417.6f);
         var (bridge, keys, _, mouse) = Create([GeaKul], readView: () => view, helltidePlace: Helltide);
-        bridge.OnMapMarkers([new MarkedActor(Gift, 684, -410, 0, 1, 11)]); // 2 units off: the player stands at it
+        bridge.OnMapMarkers([new MarkedActor(Gift, 684, -410, 0, 1, 11, 0xB0)]); // 2 units off: the player stands at it
 
         keys.OpenHelltide();
         keys.Enter();
@@ -207,24 +207,24 @@ public class WaypointListBridgeTests
         }, helltidePlace: Helltide);
         mouse.Scrolled = _ =>
         {
-            float[] steps = view.Zoom > 2000f ? [MapProjection.MaxZoom, 2400f, 1967f, 1940f, 1934f] : [1700f, 1134f, 1104f, 1100f];
+            float[] steps = view.Zoom > 2000f ? [MapProjection.MaxZoom, 2400f, 1910f, 1880f, 1877f] : [1100f, 450f, 420f, 417.6f];
             foreach (float step in steps) easing.Enqueue(step);
         };
-        bridge.OnMapMarkers([new MarkedActor(Gift, 781, -410, 0, 1, 11)]);
+        bridge.OnMapMarkers([new MarkedActor(Gift, 781, -410, 0, 1, 11, 0xB0)]);
 
         keys.OpenHelltide();
         keys.Enter();
 
         Assert.Equal([1, 1], mouse.Notches);
-        Assert.Equal(1100f, view.Zoom);
+        Assert.Equal(417.6f, view.Zoom);
         Assert.Equal(MapProjection.ToClient(view, 781, -410, 1920, 1080), mouse.Moved);
     }
 
     [Fact]
     public void When_the_wheel_does_not_zoom_in_it_asks_to_zoom_in_and_keeps_the_list()
     {
-        var (bridge, keys, speech, mouse) = Create([GeaKul], view: new MapView(681.64f, -410.26f, 1934f), helltidePlace: Helltide);
-        bridge.OnMapMarkers([new MarkedActor(Gift, 700, -410, 0, 1, 11)]);
+        var (bridge, keys, speech, mouse) = Create([GeaKul], view: new MapView(681.64f, -410.26f, 1877f), helltidePlace: Helltide);
+        bridge.OnMapMarkers([new MarkedActor(Gift, 700, -410, 0, 1, 11, 0xB0)]);
 
         keys.OpenHelltide();
         keys.Enter();
@@ -240,9 +240,9 @@ public class WaypointListBridgeTests
     [Fact]
     public void Shift_F2_names_the_active_helltide_and_Enter_lists_its_objects()
     {
-        var (bridge, keys, speech, _) = Create([GeaKul], view: new MapView(681.64f, -410.26f, 1100f), helltidePlace: Helltide,
+        var (bridge, keys, speech, _) = Create([GeaKul], view: new MapView(681.64f, -410.26f, 417.6f), helltidePlace: Helltide,
             helltides: [HelltideRegion.Hawezar]);
-        bridge.OnMapMarkers([new MarkedActor(Gift, 700, -410, 0, 1, 11)]);
+        bridge.OnMapMarkers([new MarkedActor(Gift, 700, -410, 0, 1, 11, 0xB0)]);
 
         keys.OpenHelltide();
         Assert.Equal("Helltide: Hawezar, 23 minutes left.", speech.Last);
@@ -276,7 +276,7 @@ public class WaypointListBridgeTests
     [Fact]
     public void The_Blood_Maiden_lists_before_the_area_is_entered_and_takes_the_cursor()
     {
-        var (bridge, keys, speech, mouse) = Create([GeaKul], view: new MapView(681.64f, -410.26f, 1100f), helltidePlace: Helltide,
+        var (bridge, keys, speech, mouse) = Create([GeaKul], view: new MapView(681.64f, -410.26f, 417.6f), helltidePlace: Helltide,
             helltides: [HelltideRegion.Hawezar], bounties: [("Kill the Blood Maiden", 690, -430)]);
         bridge.OnMapMarkers([new MarkedActor(Cultist, 690, -410, 0, 1, 10)]);
 
@@ -285,7 +285,7 @@ public class WaypointListBridgeTests
         Assert.StartsWith("Helltide in Hawezar: 1 objects by distance. Kill the Blood Maiden, ", speech.Last);
 
         keys.Enter();
-        Assert.Equal(MapProjection.ToClient(new MapView(681.64f, -410.26f, 1100f), 690, -430, 1920, 1080), mouse.Moved);
+        Assert.Equal(MapProjection.ToClient(new MapView(681.64f, -410.26f, 417.6f), 690, -430, 1920, 1080), mouse.Moved);
     }
 
     [Fact]

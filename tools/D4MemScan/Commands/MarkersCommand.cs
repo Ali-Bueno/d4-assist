@@ -32,7 +32,16 @@ internal static class MarkersCommand
             long head = found;
             if (MapMarkerReader.TryRead(process, head) is not { } markers) { Console.WriteLine("Marker list unreadable."); return 1; }
 
-            foreach (var m in markers.Where(Kept).OrderBy(m => m.Kind).ThenBy(m => store.Name(m.ActorSno))) Console.WriteLine(Describe(m));
+            // --pixels: where each marker falls on the open world map at 1920x1080 (MapProjection's formula), to check against a screenshot.
+            var view = reader.Has("--pixels") ? D4Memory.Ui.MapViewReader.Read(process, module.Base, offsets.GameObjectPointerRva, offsets.GameFields) : null;
+            if (view is { } v) Console.WriteLine($"Map view: center ({v.CenterX:F1},{v.CenterY:F1}) zoom {v.Zoom:F1}");
+            string Pixel(MapMarker m)
+            {
+                if (view is not { } mv) return "";
+                double s = 732.0 / mv.Zoom, dx = m.Position.X - mv.CenterX, dy = m.Position.Y - mv.CenterY;
+                return $" px {920 + (dy - dx) * s:F0} {540 + (dx + dy) * s:F0}";
+            }
+            foreach (var m in markers.Where(Kept).OrderBy(m => m.Kind).ThenBy(m => store.Name(m.ActorSno))) Console.WriteLine(Describe(m) + Pixel(m));
             Console.WriteLine($"{markers.Count} marker(s), {markers.Count(Kept)} shown; head 0x{head:X}.");
 
             if (reader.Get("--watch") is not { } watch) return 0;

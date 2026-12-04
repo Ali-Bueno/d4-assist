@@ -663,10 +663,34 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
             .Where(found => found.Phase != 0).ToDictionary(found => found.Quest, found => found.Phase);
 
     public IReadOnlyList<int>? ReadActivatedWaypoints(IReadOnlySet<int> waypointLevelAreas) =>
-        _offsets is { } offsets ? ActivatedWaypointsReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, waypointLevelAreas, offsets.GameFields) : null;
+        ReadThroughFields(offsets => ActivatedWaypointsReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, waypointLevelAreas, offsets.GameFields));
 
     public IReadOnlyList<long>? ReadCurrencies() =>
-        _offsets is { } offsets ? CurrencyReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, offsets.GameFields) : null;
+        ReadThroughFields(offsets => CurrencyReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, offsets.GameFields));
+
+    // G's fields are placed once per build and copy (GameObjectFields.Resolve), and a field whose pointer reads nothing yet, as in
+    // a loading screen, is searched near its place: the player block's shape check passes for several neighbours (nine pointers
+    // around G+0xA80 in 3.3.0.74415, live 2026-12-04), so a search at a bad moment kept a neighbour for the whole run and the
+    // waypoint list read "unreadable". A read through the fields that finds nothing places them again, at most every few seconds.
+    private T? ReadThroughFields<T>(Func<GameBuildOffsets, T?> read) where T : class
+    {
+        if (_offsets is not { } offsets) return null;
+        if (read(offsets) is { } value) return value;
+        if (DateTime.UtcNow < _nextFieldCheck) return null;
+        _nextFieldCheck = DateTime.UtcNow + FieldCheckEvery;
+        if (!PoolContainer.TryReadU64(_process, _moduleBase + offsets.GameObjectPointerRva, out ulong g) || g == 0) return null;
+        var fields = GameObjectFields.Resolve(_process, (long)g, offsets, _module.Contains, out string report);
+        if (fields == offsets.GameFields) return null;
+        Console.WriteLine($"Memory: G fields placed again ({report}): {offsets.GameFields} -> {fields}.");
+        var placed = offsets with { GameFields = fields };
+        _offsets = placed;
+        lock (DiscoveredByBuild)
+            if (DiscoveredByBuild.ContainsKey((_build, _moduleBase))) DiscoveredByBuild[(_build, _moduleBase)] = placed;
+        return read(placed);
+    }
+
+    private DateTime _nextFieldCheck = DateTime.MinValue;
+    private static readonly TimeSpan FieldCheckEvery = TimeSpan.FromSeconds(5);
 
     public MapView? ReadMapView()
     {
@@ -688,7 +712,7 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
     public int? ReadWorldTier() => _offsets is { } offsets ? WorldTierReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, offsets.GameFields) : null;
 
     public IReadOnlySet<int>? ReadCompletedQuests() =>
-        _offsets is { } offsets ? CompletedQuestsReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, offsets.GameFields) : null;
+        ReadThroughFields(offsets => CompletedQuestsReader.Read(_process, _moduleBase, offsets.GameObjectPointerRva, offsets.GameFields));
 
     public bool? ReadWorldTierMenuOpen() =>
         _offsets is { } offsets ? WorldTierMenuReader.IsOpen(_process, _moduleBase, offsets.GameObjectPointerRva, offsets.GameFields) : null;

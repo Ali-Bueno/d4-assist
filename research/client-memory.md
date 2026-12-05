@@ -682,6 +682,16 @@ restart while mounted (the player's RActor is still listed) and in a dungeon.
   within ~3 px): for a world point at d = (dX, dY) from the center, pixel = C + (k / zoom) · (−dX + dY, dX + dY) with
   k ≈ 732 at a 1080-px-high client (≈ ⅔ · height, ⅔ = the open world's `ZoneMapParams.flZoneArtScale`), and C = (920, 541):
   the map area's middle, left of the 80-px side bar. Same axes as the play camera (screen right = −X+Y).
+- **Other window shapes** (H, live 2026-12-05, windowed, Cerrigar; the window resized live, the map kept open at one zoom step):
+  the game draws only between 16:10 and 3:1 and bars the rest of the client, centered (1600×1100 → 1600×1000 with 50-px
+  bars; 2400×700 → 2100×700). Within the drawn area, at one step, pixels per unit follow its height alone (1000 vs 1100 px
+  high: ratio 1.1006), but the reported zoom changes with its shape: 920.8 at 16:10, 1001.6 at 16:9, 1192.1 at 2400×1100,
+  1283.1 at 2560×1080, 1428.0 at 8:3, 1593.2 at 3:1 (same at 1280×720 and 1920×1080, so it is the shape, not the size).
+  zoom ∝ √(a² + 0.6726), a = drawn width / height, fits all nine within 0.1 %. `MapProjection.Normalized` divides that out,
+  so every zoom constant stays the 16:9 one, and `ToClient` places the map area in the drawn rectangle (side bar, tab bar
+  and hints scale with its height). End to end with the app's waypoint list (Tirmair): the cursor landed within 2 px of the
+  icon at 1600×1100, 2400×700 and 2544×1369; the old height-only formula was 87 px off at 1600×1100. Tester report
+  2026-12-05: windowed put the cursor in wrong spots, fullscreen (16:9) was fine.
 - **Mouse:** the game ignores `SetCursorPos`; `SendInput` moves its cursor (only while it is the foreground window) and
   switches the game's input hints to mouse and keyboard. No world position under the mouse was found in memory.
 

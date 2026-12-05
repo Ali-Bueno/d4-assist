@@ -517,7 +517,7 @@ public sealed class WaypointListBridge(
                 log?.Invoke($"MAPLIST chosen {entry.Name} at ({entry.X:F0},{entry.Y:F0}) for D-pad left");
                 placeChosen?.Invoke(new MapPlaceChoice(entry.Name, currentWorld(), entry.X, entry.Y));
             }
-            if (readMapView() is not { } view || mouse.ClientSize() is not { } size)
+            if (mouse.ClientSize() is not { } size || ReadView(size) is not { } view)
             {
                 speech.Output(Text.MapUnreadable, interrupt: true);
                 return;
@@ -656,13 +656,17 @@ public sealed class WaypointListBridge(
 
     // The view once the map has eased to the zoom a notch asked for: two reads in a row that agree on a changed view, or the last
     // read when the time is up; null when the map is unreadable.
+    // The map's view with its zoom as at 16:9, the shape every zoom constant here was measured at.
+    private MapView? ReadView((int Width, int Height) size) =>
+        readMapView() is { } view ? MapProjection.Normalized(view, size.Width, size.Height) : null;
+
     private MapView? Settled(MapView before)
     {
         MapView? last = null;
         for (int waited = 0; waited < ZoomSettleMs; waited += ZoomPollMs)
         {
             (wait ?? Thread.Sleep)(ZoomPollMs);
-            if (readMapView() is not { } now) return null;
+            if (mouse.ClientSize() is not { } size || ReadView(size) is not { } now) return null;
             if (now != before && last is { } previous && Math.Abs(now.Zoom - previous.Zoom) < SettledWithin
                 && Math.Abs(now.CenterX - previous.CenterX) < SettledWithin && Math.Abs(now.CenterY - previous.CenterY) < SettledWithin)
                 return now;

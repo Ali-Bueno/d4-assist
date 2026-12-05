@@ -203,13 +203,15 @@ public sealed class ExplorationGuideBridge
         var destinations = _destinations();
         // Endgame runs keep their tuned order: explore, re-check the dead ends, then the portals.
         var objectives = _switch.IsEndgame || _exploring ? NoPoints : _objectives();
-        // An unused portal in sight leads by its own beacon, unless an objective heard earlier still waits.
-        if (_beaconActive() && objectives.Count == 0) { Mute(); return; }
+        // An unused portal in sight leads by its own beacon, unless an objective heard earlier still waits or the player chose to
+        // explore past it (a Nightmare Dungeon's side vault portal held the guide).
+        bool beaconLeads = _beaconActive() && (_switch.IsEndgame || !_exploring);
+        if (beaconLeads && objectives.Count == 0) { Mute(); return; }
 
         // An unused portal already seen is the floor exit: lead back to it instead of re-checking dead ends.
         bool exitMissing = _switch.IsEndgame && !destinations.Any(d => d.Tier == 0);
         var step = _step(_player, exitMissing, destinations, objectives);
-        if (_beaconActive() && step.Target?.Kind is not (GuideTargetKind.Objective or GuideTargetKind.Gate))
+        if (beaconLeads && step.Target?.Kind is not (GuideTargetKind.Objective or GuideTargetKind.Gate))
         {
             _arrivals = Math.Max(_arrivals, step.Arrivals);
             Mute();

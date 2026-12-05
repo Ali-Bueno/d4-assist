@@ -181,6 +181,21 @@ public class ExplorationGuideBridgeTests
     }
 
     [Fact]
+    public void Exploring_a_dungeon_leads_on_past_an_unused_portal()
+    {
+        // Tester, 2026-12-05: a Nightmare Dungeon's vault portal held the guide even in explore mode.
+        var rig = new Rig { BeaconActive = true };
+        rig.Feed.RaiseWorld("DGN_Test");
+        rig.Pad.Press();
+        rig.Feed.RaisePlayer();
+        Assert.Equal((0, 0), rig.Hear()); // on objectives the portal's beacon leads
+
+        rig.Pad.Hold();
+        rig.Feed.RaisePlayer();
+        Assert.True(rig.Hear().Right > 0);
+    }
+
+    [Fact]
     public void Beacon_appearing_mid_route_silences_the_ping()
     {
         var rig = new Rig();

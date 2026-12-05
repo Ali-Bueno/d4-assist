@@ -64,6 +64,7 @@ public sealed partial record SettingsStrings
             [SoundCue.Readable] = "Yazılar ve kitaplar",
             [SoundCue.PointOfInterest] = "Bakılacak yerler",
             [SoundCue.HealingWell] = "Şifa kuyuları",
+            [SoundCue.Altar] = "Horadrim sunakları",
             [SoundCue.Portal] = "Portallar",
             [SoundCue.Waypoint] = "Etkinleştirilmemiş geçiş noktaları",
             [SoundCue.QuestObjective] = "Görev hedefleri",

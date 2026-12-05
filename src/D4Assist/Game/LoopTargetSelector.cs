@@ -191,6 +191,7 @@ public sealed class LoopTargetSelector
             InteractableKind.Chest => SoundCue.Chest,
             InteractableKind.Readable => SoundCue.Readable,
             InteractableKind.HealingWell => SoundCue.HealingWell,
+            InteractableKind.Altar => SoundCue.Altar,
             _ => SoundCue.PointOfInterest,
         };
 

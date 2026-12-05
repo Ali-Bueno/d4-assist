@@ -10,7 +10,7 @@ public static class SoundCatalog
     public static SoundGroup GroupOf(SoundCue cue) => cue switch
     {
         <= SoundCue.RadarLeft => SoundGroup.Radar,
-        <= SoundCue.HealingWell => SoundGroup.Objects,
+        <= SoundCue.Altar => SoundGroup.Objects,
         <= SoundCue.WardBreaker => SoundGroup.Quest,
         <= SoundCue.GuideArrival => SoundGroup.Guide,
         <= SoundCue.Elite => SoundGroup.Characters,

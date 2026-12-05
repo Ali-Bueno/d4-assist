@@ -1118,3 +1118,20 @@ Tester log (`--debug`, 0.1.36), act 4, the Corrosive Swamp (`CSD_Hawe_Verge_Corr
   handle (`QuestPhaseObjects.HiddenMarkers`, so the open world's D-pad left offers it after the shown places too); in dungeons a quest
   place named only by hidden steps (`QuestPlace.Hidden`, `QuestNames.Hidden`) leads only while no shown quest place of the phase is
   still pending (`ObjectiveMemory.Leads`).
+
+## 37. Nightmare Dungeons on 3.3.0: side vault portals, Horadric altars, reserve chests (forum tester, 2026-12-05)
+
+- **Vault portal held the guide (code, not live):** an unused portal in sight mutes the guide in a non-endgame dungeon while no
+  objective waits (`ExplorationGuideBridge.Update`, `PortalMemory.FreshInSight`): meant for the exit portal, it also held at a side
+  vault's portal, and explore mode gave no way past (it empties the objectives, the mute's own condition). Explore mode now never
+  mutes for a beacon outside the endgame. Which portal it was is unconfirmed: offline candidates `S03_Portal_Dungeon_Vault_*`
+  (1725552-1725561), `Portal_Dungeon_Internal_Mage_Halls_HoradricVault` (1439396); a `--debug` log's `PORTAL seen:` names it.
+- **Horadric altars (offline):** War Plans talent `Power_Warplans_NMD_2` ("Horadric Hunter") reveals `Warplans_NMD_2_WitchAltar_Switch`
+  (2407150, "Horadric Altar") after 25 elites; branch 2A swaps in `Warplans_NMD_2_GoblinAltar_Switch` (2407157), 2B reveals two.
+  Both gizmo 57 (switch), named by no quest, so silent before. `InteractableClassifier` now gives `Warplans_*Altar*` switches their
+  own cue (`SoundCue.Altar`, the enticement sound, user choice). Not live: whether the game marks the altar operated after use.
+- **Reserve chests (offline, cause open):** the sigil affixes are `DungeonAffixDefinition`s with no actor (`Positive_Chests_Gold`
+  2281774 "Gold Reserve", `Positive_Chests_Gems` 2336860 "Gem Reserve", `Positive_S09_Horadric_Secret` 2332269 "Horadric Strongroom");
+  the chests they spawn are not named by the affix. Every chest type (1, 19, 106) classifies as a chest; no classifier change since
+  2026-11-13, so a runtime gate (`GizmoUsedSignal`'s glow rule, `QuestLocked`) or an actor the selector never sees. Needs a `--debug`
+  log's `LOOP` lines.

@@ -82,6 +82,7 @@ public sealed class CuePreview(AudioMixer mixer, IReadOnlyDictionary<string, flo
         SoundCue.Corpse => (InteractableClassifier.CorpseSound, LoopProfiles.Container),
         SoundCue.Readable or SoundCue.PointOfInterest => (InteractableClassifier.ScrollSound, LoopProfiles.Container),
         SoundCue.HealingWell => (InteractableClassifier.HealingWellSound, LoopProfiles.Container),
+        SoundCue.Altar => (LoopTargetSelector.EnticementSound, LoopProfiles.Container),
         SoundCue.Portal => (LoopTargetSelector.QuestItemSound, LoopProfiles.Beacon),
         SoundCue.Waypoint => (LoopTargetSelector.WaypointSound, LoopProfiles.Beacon),
         SoundCue.Prisoner => (InteractableClassifier.CorpseSound, LoopProfiles.Quest),

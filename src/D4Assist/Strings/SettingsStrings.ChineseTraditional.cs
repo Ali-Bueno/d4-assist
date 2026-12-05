@@ -65,6 +65,7 @@ public sealed partial record SettingsStrings
             [SoundCue.Readable] = "文字和書籍",
             [SoundCue.PointOfInterest] = "可查看的地點",
             [SoundCue.HealingWell] = "治療之井",
+            [SoundCue.Altar] = "赫拉迪姆祭壇",
             [SoundCue.Portal] = "傳送門",
             [SoundCue.Waypoint] = "未啟動的傳送點",
             [SoundCue.QuestObjective] = "任務目標",

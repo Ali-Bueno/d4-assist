@@ -64,6 +64,7 @@ public sealed partial record SettingsStrings
             [SoundCue.Readable] = "Écrits et livres",
             [SoundCue.PointOfInterest] = "Points à observer",
             [SoundCue.HealingWell] = "Puits de soins",
+            [SoundCue.Altar] = "Autels horadriques",
             [SoundCue.Portal] = "Portails",
             [SoundCue.Waypoint] = "Points de passage non activés",
             [SoundCue.QuestObjective] = "Objectifs de quête",

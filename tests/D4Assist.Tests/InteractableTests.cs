@@ -12,7 +12,7 @@ public class InteractableTests
     private const int DoorSno = 1, PortcullisSno = 2, BlockerSno = 3, StartOpenSno = 4, ChestSno = 5, RewardChestSno = 6, LockedChestSno = 7,
         SignSno = 8, LorebookChestSno = 9, BreakableSno = 10, PrisonerSno = 11, DpoDoorSno = 12, NpcSno = 13,
         CorpseChestSno = 14, CorpseSignSno = 15, RemainsSignSno = 16, HangedSignSno = 17, LookAtSno = 18,
-        HealingWellSno = 19, MilkWellSno = 20, EmptyWellSno = 21, ShrineSno = 22;
+        HealingWellSno = 19, MilkWellSno = 20, EmptyWellSno = 21, ShrineSno = 22, WitchAltarSno = 24, GoblinAltarSno = 25, OtherSwitchSno = 26;
     private const int World = 100;
     private const int BreakableContainerGizmo = 23;
 
@@ -40,6 +40,9 @@ public class InteractableTests
         [MilkWellSno] = ("Healing_Well_Milk", new(Gizmo, Conventions.GizmoShrine)),
         [EmptyWellSno] = ("Healing_Well_Empty", new(4, NotGizmo)),
         [ShrineSno] = ("Shrine_DRLG_Artillery", new(Gizmo, Conventions.GizmoShrine)),
+        [WitchAltarSno] = ("Warplans_NMD_2_WitchAltar_Switch", new(Gizmo, Conventions.GizmoSwitch)),
+        [GoblinAltarSno] = ("Warplans_NMD_2_GoblinAltar_Switch", new(Gizmo, Conventions.GizmoSwitch)),
+        [OtherSwitchSno] = ("DGN_Lever_Switch", new(Gizmo, Conventions.GizmoSwitch)),
     };
 
     private static ActorDefinitionInfo? Info(int sno) => Actors.TryGetValue(sno, out var a) ? a.Info : null;
@@ -62,6 +65,8 @@ public class InteractableTests
     [InlineData(LookAtSno, InteractableKind.PointOfInterest, InteractableClassifier.ScrollSound)]
     [InlineData(HealingWellSno, InteractableKind.HealingWell, InteractableClassifier.HealingWellSound)]
     [InlineData(MilkWellSno, InteractableKind.HealingWell, InteractableClassifier.HealingWellSound)]
+    [InlineData(WitchAltarSno, InteractableKind.Altar, LoopTargetSelector.EnticementSound)]
+    [InlineData(GoblinAltarSno, InteractableKind.Altar, LoopTargetSelector.EnticementSound)]
     public void Classify_NamesTheKindAndSound(int sno, InteractableKind kind, string sound) =>
         Assert.Equal(new Interactable(kind, sound), Classifier().Classify(sno));
 
@@ -71,6 +76,7 @@ public class InteractableTests
     [InlineData(NpcSno)]
     [InlineData(EmptyWellSno)]  // a used well: no gizmo
     [InlineData(ShrineSno)]     // shares the wells' gizmo type
+    [InlineData(OtherSwitchSno)] // switches are objectives only when a quest names them
     [InlineData(999)]           // no ActorDefinition record
     public void Classify_IgnoresEverythingElse(int sno) => Assert.Null(Classifier().Classify(sno));
 

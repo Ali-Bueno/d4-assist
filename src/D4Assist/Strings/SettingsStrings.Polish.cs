@@ -64,6 +64,7 @@ public sealed partial record SettingsStrings
             [SoundCue.Readable] = "Pisma i księgi",
             [SoundCue.PointOfInterest] = "Miejsca do obejrzenia",
             [SoundCue.HealingWell] = "Studnie leczenia",
+            [SoundCue.Altar] = "Ołtarze Horadrimów",
             [SoundCue.Portal] = "Portale",
             [SoundCue.Waypoint] = "Nieaktywowane punkty podróży",
             [SoundCue.QuestObjective] = "Cele zadań",

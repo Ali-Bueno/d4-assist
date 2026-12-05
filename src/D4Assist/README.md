@@ -267,6 +267,8 @@ service) loops the quest sound with a portal beacon's reach (60 units), so it is
 - the "look" spot (`POI_Look_At`, the only gizmo of type 29) → scroll, and it keeps sounding after use (it can be looked at again);
 - healing wells (`Healing_Well_*`, gizmo type 11, which shrines and pylons share) → D2R's well loop (Diablo IV's own drink sound), a
   container for the voice cap; tester request 2026-10-16 (the game spawns most at runtime, research/dungeon-objectives.md §22);
+- the War Plans' Nightmare Dungeon altars (`Warplans_*Altar*` switches, gizmo type 57) → the enticement sound under their own
+  cue, silent once used; tester request 2026-12-05 (research/dungeon-objectives.md §37);
 - a chest or readable named `*Corpse*`, `*Remains*` or `*Body*` → corpse, like the prisoners (user request: a body on the ground shouldn't sound like a chest).
 
 They use D2R's door/container profile: reach 18 units (30 subtiles), squared fade. `ActorLoopBridge` plays only the

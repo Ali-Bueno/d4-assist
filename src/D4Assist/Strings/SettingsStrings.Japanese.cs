@@ -65,6 +65,7 @@ public sealed partial record SettingsStrings
             [SoundCue.Readable] = "メモと本",
             [SoundCue.PointOfInterest] = "見る場所",
             [SoundCue.HealingWell] = "癒しの井戸",
+            [SoundCue.Altar] = "ホラドリムの祭壇",
             [SoundCue.Portal] = "ポータル",
             [SoundCue.Waypoint] = "未開放のウェイポイント",
             [SoundCue.QuestObjective] = "クエストの目的",

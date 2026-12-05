@@ -4,8 +4,9 @@ using D4Data.Readers;
 
 namespace D4Assist.Game;
 
-/// <summary>What a non-objective gizmo is to the player: something to open, loot, read, look at (again and again) or drink from.</summary>
-public enum InteractableKind { Door, Chest, Readable, PointOfInterest, HealingWell }
+/// <summary>What a non-objective gizmo is to the player: something to open, loot, read, look at (again and again), drink from or
+/// activate once (an altar).</summary>
+public enum InteractableKind { Door, Chest, Readable, PointOfInterest, HealingWell, Altar }
 
 /// <summary>A classified interactable and the D2R loop it gets (a WAV under Sounds/).</summary>
 public readonly record struct Interactable(InteractableKind Kind, string Sound);
@@ -24,6 +25,10 @@ public sealed class InteractableClassifier(Func<int, ActorDefinitionInfo?> defin
 
     // Healing_Well_Basic, _Outdoor, _Reusable, _Milk; Healing_Well_Empty is no gizmo (research/dungeon-objectives.md §22).
     private const string HealingWellPrefix = "Healing_Well_";
+
+    // The War Plans' Nightmare Dungeon altars (Warplans_NMD_2_WitchAltar_Switch "Horadric Altar", _GoblinAltar_Switch): switches
+    // revealed after 25 elites (research/dungeon-objectives.md §37).
+    private const string WarPlansAltarPrefix = "Warplans_", AltarToken = "Altar";
 
     // No material field in DoorGizmoData, so the door sound comes from its name; anything else sounds wooden.
     private static readonly string[] MetalTokens = ["Gate", "Portcullis", "Cage", "Bars", "Grate", "Iron"];
@@ -54,6 +59,8 @@ public sealed class InteractableClassifier(Func<int, ActorDefinitionInfo?> defin
         if (gizmoType == Conventions.GizmoLookAt) return new Interactable(InteractableKind.PointOfInterest, ScrollSound);
         if (gizmoType == Conventions.GizmoShrine)
             return name.StartsWith(HealingWellPrefix, StringComparison.OrdinalIgnoreCase) ? new Interactable(InteractableKind.HealingWell, HealingWellSound) : null;
+        if (gizmoType == Conventions.GizmoSwitch && name.StartsWith(WarPlansAltarPrefix, StringComparison.OrdinalIgnoreCase) && Has(name, AltarToken))
+            return new Interactable(InteractableKind.Altar, LoopTargetSelector.EnticementSound);
         if (gizmoType == Conventions.GizmoDoor)
             return Has(name, StartsOpenToken) ? null : new Interactable(InteractableKind.Door, DoorSound(name));
         bool body = BodyTokens.Any(t => Has(name, t));

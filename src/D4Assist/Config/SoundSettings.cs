@@ -10,7 +10,7 @@ public enum SoundCue
 {
     RadarExit, RadarOpen, RadarWall, RadarDoor,
     RadarFront, RadarRight, RadarBack, RadarLeft,
-    Door, Chest, Corpse, Readable, PointOfInterest, HealingWell,
+    Door, Chest, Corpse, Readable, PointOfInterest, HealingWell, Altar,
     Portal, Waypoint, QuestObjective, Prisoner, Enticement, SafeZone, StolenSkill, AkaratLight, WardBreaker,
     GuidePing, GuideArrival,
     Npc, OtherPlayer, Boss, Elite,

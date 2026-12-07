@@ -14,6 +14,8 @@ public sealed class WaveOutAudioOut : IAudioOut
     private const int BufferCount = 3; // triple buffering
     private const int BufferMs = 20;
     private static readonly TimeSpan ReopenDelay = TimeSpan.FromSeconds(2); // d2r-access radar_audio.cpp:30
+    // A 20 ms buffer still playing after this long means the device stopped taking sound (a removed or hung output).
+    private static readonly long StallTimeoutMs = (long)TimeSpan.FromSeconds(2).TotalMilliseconds;
     private static readonly int HeaderFlagsOffset = Marshal.OffsetOf<NativeWaveOut.WaveHdr>(nameof(NativeWaveOut.WaveHdr.dwFlags)).ToInt32();
 
     private readonly int _frameCount = AudioFormat.SampleRate * BufferMs / 1000;
@@ -23,6 +25,7 @@ public sealed class WaveOutAudioOut : IAudioOut
     private AudioRenderCallback? _render;
     private bool _disposed;
     private bool _renderFailureReported;
+    private bool _deviceMissingReported;
 
     public void Start(AudioRenderCallback render)
     {
@@ -93,11 +96,19 @@ public sealed class WaveOutAudioOut : IAudioOut
                 IntPtr device = OpenDevice();
                 if (device == IntPtr.Zero)
                 {
+                    if (!_deviceMissingReported) Console.Error.WriteLine($"Audio: no sound device opens; retrying every {ReopenDelay.TotalSeconds:0} s.");
+                    _deviceMissingReported = true;
                     _bufferDone.WaitOne(ReopenDelay); // no device present: retry later, stay silent meanwhile
                     continue;
                 }
+                if (_deviceMissingReported) Console.WriteLine("Audio: sound device open again.");
+                _deviceMissingReported = false;
 
-                PlayUntilStoppedOrFailed(device, headers, headersBase, headerSize, buffers, pins);
+                if (PlayUntilStoppedOrFailed(device, headers, headersBase, headerSize, buffers, pins) is { } failure)
+                {
+                    Console.Error.WriteLine($"Audio: {failure}; reopening the sound device.");
+                    _deviceMissingReported = true; // the next open says it's back
+                }
 
                 NativeWaveOut.waveOutReset(device);
                 for (int i = 0; i < BufferCount; i++)
@@ -112,7 +123,8 @@ public sealed class WaveOutAudioOut : IAudioOut
         }
     }
 
-    private void PlayUntilStoppedOrFailed(IntPtr device, NativeWaveOut.WaveHdr[] headers, IntPtr headersBase,
+    /// <returns>Why the device was given up, or null when Stop() was asked.</returns>
+    private string? PlayUntilStoppedOrFailed(IntPtr device, NativeWaveOut.WaveHdr[] headers, IntPtr headersBase,
         int headerSize, short[][] buffers, GCHandle[] pins)
     {
         for (int i = 0; i < BufferCount; i++)
@@ -127,31 +139,42 @@ public sealed class WaveOutAudioOut : IAudioOut
         while (_running)
         {
             IntPtr headerPtr = HeaderPtr(headersBase, headerSize, next);
-            if (written[next] && !WaitForBufferDone(headerPtr)) break; // Stop() requested mid-wait
+            if (written[next])
+            {
+                var wait = WaitForBufferDone(headerPtr);
+                if (wait == BufferWait.Stopped) return null;
+                if (wait == BufferWait.Stalled) return "the sound device stopped playing";
+            }
 
             if (RenderOrSilence(_render, buffers[next], _frameCount) is { } failure && !_renderFailureReported)
             {
                 _renderFailureReported = true;
                 Console.Error.WriteLine($"Audio: mixing a buffer failed; it plays as silence and the sound goes on. {failure}");
             }
-            if (NativeWaveOut.waveOutWrite(device, headerPtr, (uint)headerSize) != 0) break; // device failed; reopen
+            int error = NativeWaveOut.waveOutWrite(device, headerPtr, (uint)headerSize);
+            if (error != 0) return $"the sound device refused a buffer (MMRESULT {error})";
             written[next] = true;
             next = (next + 1) % BufferCount;
         }
+        return null;
     }
+
+    private enum BufferWait { Done, Stopped, Stalled }
 
     /// <summary>Polls a header's WHDR_DONE flag, sleeping between checks — the same wait shape as the
     /// D2R radar's own buffer wait (d2r-access src/wave_out.h, Await), generalized to a reusable ring of
     /// buffers instead of one fire-and-forget cue.</summary>
-    private bool WaitForBufferDone(IntPtr headerPtr)
+    private BufferWait WaitForBufferDone(IntPtr headerPtr)
     {
+        long giveUpAt = Environment.TickCount64 + StallTimeoutMs;
         while (_running)
         {
             uint flags = unchecked((uint)Marshal.ReadInt32(headerPtr, HeaderFlagsOffset));
-            if ((flags & NativeWaveOut.WhdrDone) != 0) return true;
-            _bufferDone.WaitOne(20);
+            if ((flags & NativeWaveOut.WhdrDone) != 0) return BufferWait.Done;
+            if (Environment.TickCount64 > giveUpAt) return BufferWait.Stalled;
+            _bufferDone.WaitOne(BufferMs);
         }
-        return false;
+        return BufferWait.Stopped;
     }
 
     private static IntPtr HeaderPtr(IntPtr baseAddr, int headerSize, int index) => IntPtr.Add(baseAddr, index * headerSize);

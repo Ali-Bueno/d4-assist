@@ -484,6 +484,11 @@ app keeps only the structure layout (`GameBuildOffsetsTable.Layout`) and finds t
   pointer followed by a count 1..16 whose options are all conversations or 0. The app searches every 5 s in the background
   (≈0.5 s per search) until found, and saves the RVAs per build in `d4assist-addresses.json` next to the exe. New build:
   playing list RVA 0x30AB408 (found while an NPC spoke, empty again after); the dialogue menu not seen yet.
+- **Wrong matches (issue #11, 2026-12-08):** both shapes match unrelated tables by chance (a tester muted forever in
+  the open world, the menu search keeps running while no menu is open). A found part now mutes nothing until it reads
+  empty once (menu count 0, list back to its head), then is saved `…Confirmed`; a part never empty for 10 min is dropped
+  and skipped by the search for the session. Entries saved before 0.1.46 start unconfirmed. The playing-list search
+  walks every node (prev links and SNOs) back to the head. `TALK … found/confirmed/dropped` lines are always logged.
 - The screen registry (§5) and the player record (§3) were already found by content.
 - Build 3.2.1.73552's RVAs stay in this file (§1, §4, §5) for reference.
 

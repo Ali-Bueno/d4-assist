@@ -19,7 +19,8 @@ public sealed record ConversationSnapshot(IReadOnlyList<int> MenuOptions, IReadO
 public static class ConversationReader
 {
     // Guards against a torn or foreign read: the prologue menu offered 5 options; a list walk stops after this many nodes.
-    private const int MaxOptions = 32, MaxPlaying = 16;
+    private const int MaxOptions = 32;
+    public const int MaxPlaying = 16;
 
     public static ConversationSnapshot? TryRead(IMemoryReader memory, long moduleBase, ConversationOffsets offsets)
     {

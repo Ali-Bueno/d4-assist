@@ -437,7 +437,7 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
     {
         if (_conversations is null) return null;
         _conversations.SearchIfDue(_process, _moduleData, _module, _build);
-        return _conversations.For(_build) is { } conversation ? ConversationReader.TryRead(_process, _moduleBase, conversation) : null;
+        return _conversations.Read(_process, _moduleBase, _build);
     }
 
     public IReadOnlyList<string>? ReadMenus()

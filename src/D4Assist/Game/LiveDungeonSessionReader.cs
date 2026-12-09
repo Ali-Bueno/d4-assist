@@ -433,17 +433,21 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
         lock (SceneRecordOffsets) SceneRecordOffsets[(_build, _moduleBase)] = found;
     }
 
+    // From the last menu read (same poll, just after the conversation read); checks the dialogue menu's address.
+    private bool? _npcScreenOpen;
+
     public ConversationSnapshot? ReadConversation()
     {
         if (_conversations is null) return null;
-        _conversations.SearchIfDue(_process, _moduleData, _module, _build);
-        return _conversations.Read(_process, _moduleBase, _build);
+        _conversations.SearchIfDue(_process, _moduleData, _module, _build, _npcScreenOpen);
+        return _conversations.Read(_process, _moduleBase, _build, _npcScreenOpen);
     }
 
     public IReadOnlyList<string>? ReadMenus()
     {
         if (_menus is null) return null;
         var open = _menus.Read(_process, _module);
+        _npcScreenOpen = open?.Contains(MenuScreens.NpcInteraction);
         _health?.Report(ReadCheck.Menus, open is not null, "no watched menu screen located");
         return open;
     }

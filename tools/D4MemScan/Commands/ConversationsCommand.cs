@@ -54,7 +54,7 @@ internal static class ConversationsCommand
                 }
                 if (playing is not null || menu is not null)
                 {
-                    var found = layout with { PlayingListRva = (playing ?? 0) - module.Base, OptionsPointerRva = (menu ?? 0) - module.Base };
+                    var found = layout with { PlayingListRva = (playing ?? 0) - module.Base, DialogueMenuRva = (menu ?? 0) - module.Base };
                     if (ConversationReader.TryRead(process, module.Base, found) is { } snapshot)
                     {
                         string now = $"menu=[{string.Join(", ", snapshot.MenuOptions.Select(Name))}] playing=[{string.Join(", ", snapshot.Playing.Select(Name))}]";

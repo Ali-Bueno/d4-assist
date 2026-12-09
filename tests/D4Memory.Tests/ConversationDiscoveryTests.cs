@@ -44,6 +44,41 @@ public class ConversationDiscoveryTests
         Assert.Null(ConversationDiscovery.FindPlayingList(memory, Data(memory), Module, Layout, IsConversation, at => at == ModuleBase + HeadRva));
     }
 
+    [Fact]
+    public void OpenMenu_IsFoundAtItsFirstSlot()
+    {
+        var memory = Menu([0, Conversation]);
+
+        Assert.Equal([ModuleBase + MenuRva], ConversationDiscovery.MenuOptionsCandidates(memory, Data(memory), Module, Layout, IsConversation));
+    }
+
+    [Fact]
+    public void ClosedMenu_IsNotFound()
+    {
+        var memory = Menu([]);
+
+        Assert.Empty(ConversationDiscovery.MenuOptionsCandidates(memory, Data(memory), Module, Layout, IsConversation));
+    }
+
+    [Fact]
+    public void SlotsWithAnotherRecord_AreNotFound()
+    {
+        var memory = Menu([Conversation, NotConversation]);
+
+        Assert.Empty(ConversationDiscovery.MenuOptionsCandidates(memory, Data(memory), Module, Layout, IsConversation));
+    }
+
+    private const long MenuRva = 0x400;
+
+    private static FakeMemoryReader Menu(int[] options)
+    {
+        var data = new byte[0x1000];
+        ConversationFixtures.WriteMenu(data, MenuRva, options, freePointer: ModuleBase + 0x800);
+        var memory = new FakeMemoryReader();
+        memory.AddRegion(ModuleBase, data);
+        return memory;
+    }
+
     private static long? Find(FakeMemoryReader memory) => ConversationDiscovery.FindPlayingList(memory, Data(memory), Module, Layout, IsConversation);
 
     // Only the module's data is searched; the nodes live on the heap.

@@ -123,5 +123,5 @@ public static class GameBuildOffsetsTable
 
     /// <summary>The conversation records' layout (client-memory.md §5); the addresses come from ConversationDiscovery.</summary>
     public static readonly ConversationOffsets ConversationLayout =
-        new(OptionsPointerRva: 0, OptionStride: 0x20, OptionSnoOffset: 0x10, PlayingListRva: 0, NodeSnoOffset: 0x28);
+        new(DialogueMenuRva: 0, OptionStride: 0x48, OptionSnoOffset: 0x30, PlayingListRva: 0, NodeSnoOffset: 0x28);
 }

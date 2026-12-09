@@ -12,7 +12,10 @@ public static class ConversationDiscovery
 {
     private const ulong MinPointer = 0x10000, MaxPointer = 0x7FFF_FFFF_0000;
     private const int PrevOffset = 8; // a node: next, prev
-    private const int MaxOptions = 16;
+    // The dialogue menu's slots (research/client-memory.md §5, live 2026-12-08, build 3.3.0): free slots start
+    // FFFFFFFF 7FFFFFFF and share one module pointer at +0x10; every slot holds FFFFFFFF at +0x1C.
+    private const int SlotPointerOffset = 0x10, SlotEndMarkerOffset = 0x1C, MinFreeSlots = 2;
+    private const uint SlotEndMarker = 0xFFFFFFFF, FreeSlotSecondWord = 0x7FFFFFFF;
 
     /// <summary>The list head H: a data word whose nodes link back to H in both directions, each holding a conversation SNO.</summary>
     /// <param name="skip">Data addresses already ruled out.</param>
@@ -43,29 +46,66 @@ public static class ConversationDiscovery
         return false;
     }
 
-    /// <summary>The dialogue menu: a pointer to the option array followed by a u32 count, every option a conversation (or 0).</summary>
+    /// <summary>The dialogue menu's slot array (see <see cref="MenuOptionsCandidates"/>), the first match.</summary>
     /// <param name="skip">Data addresses already ruled out.</param>
     public static long? FindMenuOptions(
         IMemoryReader memory, IReadOnlyList<MemoryRegion> data, ModuleRange module, ConversationOffsets layout, Func<int, bool> isConversation,
+        Func<long, bool>? skip = null) =>
+        MenuOptionsCandidates(memory, data, module, layout, isConversation, skip).Cast<long?>().FirstOrDefault();
+
+    /// <summary>
+    /// Every data address shaped like the open dialogue menu, in address order: filled slots from the first (each a
+    /// conversation SNO or 0, at least one conversation) followed by free slots that all hold the same module pointer.
+    /// </summary>
+    /// <param name="skip">Data addresses already ruled out.</param>
+    public static IEnumerable<long> MenuOptionsCandidates(
+        IMemoryReader memory, IReadOnlyList<MemoryRegion> data, ModuleRange module, ConversationOffsets layout, Func<int, bool> isConversation,
         Func<long, bool>? skip = null)
     {
-        foreach (var (at, array, count) in Words(memory, data, module))
+        int stride = layout.OptionStride;
+        foreach (var region in data)
         {
-            if (count is 0 or > MaxOptions || skip?.Invoke(at) == true) continue;
-            var options = new byte[(int)count * layout.OptionStride];
-            if (!memory.TryRead((long)array, options, options.Length)) continue;
-            int conversations = 0;
-            bool others = false;
-            for (int i = 0; i < count && !others; i++)
+            var bytes = new byte[checked((int)region.Size)];
+            if (!memory.TryRead(region.Address, bytes, bytes.Length)) continue;
+            for (int at = 0; at + stride <= bytes.Length; at += sizeof(long))
             {
-                int sno = BinaryPrimitives.ReadInt32LittleEndian(options.AsSpan(i * layout.OptionStride + layout.OptionSnoOffset));
-                if (sno == 0) continue;
-                if (isConversation(sno)) conversations++; else others = true;
+                if (!IsFilledSlot(bytes, at, module) || at >= stride && IsFilledSlot(bytes, at - stride, module)) continue;
+                if (IsMenuAt(bytes, at, layout, module, isConversation) && skip?.Invoke(region.Address + at) != true) yield return region.Address + at;
             }
-            if (!others && conversations > 0) return at;
         }
-        return null;
     }
+
+    // Filled slots from `start`, then at least MinFreeSlots free ones with one shared module pointer.
+    private static bool IsMenuAt(byte[] bytes, int start, ConversationOffsets layout, ModuleRange module, Func<int, bool> isConversation)
+    {
+        int stride = layout.OptionStride, at = start, conversations = 0;
+        for (int n = 0; n < ConversationReader.MaxOptions && at + stride <= bytes.Length && IsFilledSlot(bytes, at, module); n++, at += stride)
+        {
+            int sno = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(at + layout.OptionSnoOffset));
+            if (sno != 0 && !isConversation(sno)) return false;
+            if (sno != 0) conversations++;
+        }
+        if (conversations == 0 || at + MinFreeSlots * stride > bytes.Length) return false;
+        long shared = BinaryPrimitives.ReadInt64LittleEndian(bytes.AsSpan(at + SlotPointerOffset));
+        for (int n = 0; n < MinFreeSlots; n++, at += stride)
+            if (!IsFreeSlot(bytes, at) || BinaryPrimitives.ReadInt64LittleEndian(bytes.AsSpan(at + SlotPointerOffset)) != shared) return false;
+        return module.Contains(shared);
+    }
+
+    // A filled slot: not free, a heap pointer at +0x10 and the -1 at +0x1C that every slot has.
+    private static bool IsFilledSlot(byte[] bytes, int at, ModuleRange module)
+    {
+        if (BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(at)) == ConversationReader.FreeSlot) return false;
+        if (BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(at + SlotEndMarkerOffset)) != SlotEndMarker) return false;
+        ulong pointer = BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(at + SlotPointerOffset));
+        return pointer is >= MinPointer and <= MaxPointer && !module.Contains((long)pointer);
+    }
+
+    // A free slot: FFFFFFFF 7FFFFFFF, then the module pointer at +0x10 and the -1 at +0x1C.
+    private static bool IsFreeSlot(byte[] bytes, int at) =>
+        BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(at)) == ConversationReader.FreeSlot
+        && BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(at + sizeof(uint))) == FreeSlotSecondWord
+        && BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(at + SlotEndMarkerOffset)) == SlotEndMarker;
 
     // Every 8-aligned heap-looking u64 in the data, with the u32 after it.
     private static IEnumerable<(long At, ulong Value, uint Next)> Words(IMemoryReader memory, IReadOnlyList<MemoryRegion> data, ModuleRange module)

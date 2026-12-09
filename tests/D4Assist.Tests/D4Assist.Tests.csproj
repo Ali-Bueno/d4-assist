@@ -27,6 +27,7 @@
     <!-- Real-data tests find data/definitions.json the same way as D4Data.Tests. -->
     <Compile Include="..\D4Data.Tests\RealData.cs" Link="RealData.cs" />
     <Compile Include="..\D4Memory.Tests\FakeMemoryReader.cs" Link="FakeMemoryReader.cs" />
+    <Compile Include="..\D4Memory.Tests\ConversationFixtures.cs" Link="ConversationFixtures.cs" />
   </ItemGroup>
 
 </Project>

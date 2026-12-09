@@ -146,7 +146,7 @@ internal static class Program
 
         bool routesEnabled = config.QuestRoutesEnabled && config.OutsideDungeonsEnabled;
         // Open menus also gate D-pad left (the guide toggle), so they are watched whenever the guide or the routes run.
-        bool watchMenus = config.PauseCuesInMenus || config.ExplorationGuideEnabled || routesEnabled || config.WaypointListEnabled;
+        bool watchMenus = config.PauseCuesInMenus || config.PauseCuesInConversations || config.ExplorationGuideEnabled || routesEnabled || config.WaypointListEnabled;
         // Scan results always logged: a tester's "can't find the game menus" after a character switch came with no other clue.
         var menuScreens = watchMenus ? MenuScreenTracker.ForLiveProcess(Console.WriteLine) : null;
         // Where far quest objectives stand: the map's markers (research/dungeon-objectives.md §19); one line in every log.

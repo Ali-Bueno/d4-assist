@@ -393,6 +393,16 @@ then watches the candidates live.
   `*_Player_*` story lines; not muted), 796 NPC-only, 12 mixed (muted), 10 without lines (not muted). Every `TWN_*` gossip
   line is NPC. `eSpeakerTarget` does not separate hero from NPC. Live: `TWN_Frac_Kyovashad_VLG_G17(1 npc)` muted.
 
+**Dialogue menu, build 3.3.0.74415 (live 2026-12-08, Bryce in Cerrigar: a quest option and `QST_Scos_Cerrigar_Fetch_03`):**
+the 3.2.1 pointer + count is gone, and no data pointer leads to an array holding the options (`conversations --menu-probe`:
+0 candidates). Found by diffing `sno-scan` hits open/closed: the options are **slots inline in the module data** at RVA
+0x3608C38, 0x48 bytes each, filled from the first. A filled slot: 16-byte id at +0x00, heap pointer at +0x10, u32 at +0x18,
+FFFFFFFF at +0x1C, module pointer at +0x20, the ConversationDefinition SNO at +0x30 (0 for the quest option). A free slot:
+`FFFFFFFF 7FFFFFFF 0 0`, then one module pointer shared by every free slot at +0x10 and FFFFFFFF at +0x1C. Closing the
+menu resets every slot to free; 13 slots were seen. The playing list (0x309FE08) kept the 3.2 shape: found while Bryce
+spoke, empty after. `ConversationReader` reads up to 12 slots until the first free one; `ConversationDiscovery` looks for
+filled slots (conversation SNOs or 0) followed by at least two free ones sharing a module pointer.
+
 **Menus (build 3.2.1.73552), used by the app:** a heap table of screen records, located by scan.
 - Name hash (UI controls and screens): `h = h * 33 + c` over the lowercased ASCII name, u32. `UIControlHandle` is
   `{ snoUI, hash(control name) }` (UI SNOs are group 46, e.g. `Inventory` 4007, root control `inventory_dialog_mainPage`).
@@ -484,11 +494,17 @@ app keeps only the structure layout (`GameBuildOffsetsTable.Layout`) and finds t
   pointer followed by a count 1..16 whose options are all conversations or 0. The app searches every 5 s in the background
   (≈0.5 s per search) until found, and saves the RVAs per build in `d4assist-addresses.json` next to the exe. New build:
   playing list RVA 0x30AB408 (found while an NPC spoke, empty again after); the dialogue menu not seen yet.
-- **Wrong matches (issue #11, 2026-12-08):** both shapes match unrelated tables by chance (a tester muted forever in
-  the open world, the menu search keeps running while no menu is open). A found part now mutes nothing until it reads
-  empty once (menu count 0, list back to its head), then is saved `…Confirmed`; a part never empty for 10 min is dropped
-  and skipped by the search for the session. Entries saved before 0.1.46 start unconfirmed. The playing-list search
-  walks every node (prev links and SNOs) back to the head. `TALK … found/confirmed/dropped` lines are always logged.
+- **Wrong matches (issue #11, 2026-12-08):** a tester's file held menu RVA 0x342C7C0 (always "open": cues muted for good),
+  the dev copy 0x35B8C08 (dropped live within 2 s). Both were tables shaped like the 3.2 menu, which no longer exists (§5:
+  the 3.3.0 menu is an inline slot array); the tester's playing list 0x309FE08 was right. Rules now: the **dialogue menu**
+  is searched only while `screen_InteractPopup` is open, every match is a candidate, and one is confirmed after a full
+  cycle in step with that screen (options while open, none once closed, checked 2 s after the screen changes); a
+  watched RVA out of step for 2 s in a row is dropped and skipped for the session (`DialogueMenuSync`): the slots empty
+  at once on close and the screen registry follows a poll later. Live end to end (Ked Bardu pilgrim): 1 candidate,
+  0x3608C38 confirmed on close, reopened menu read `QST_Skov_Prologue00_0013` and muted, unmuted on close. Without screen state the menu is
+  unused. The **playing list** mutes once seen empty (live: confirmed after Bryce's line), is dropped when never empty
+  for 10 min, and its search walks every node back to the head. Only confirmed parts are saved (`DialogueMenuRva`,
+  `…Confirmed`); the old `OptionsPointerRva` is ignored. `TALK` found/confirmed/dropped lines are always logged.
 - The screen registry (§5) and the player record (§3) were already found by content.
 - Build 3.2.1.73552's RVAs stay in this file (§1, §4, §5) for reference.
 
@@ -699,6 +715,9 @@ restart while mounted (the player's RActor is still listed) and in a dungeon.
   2026-12-05: windowed put the cursor in wrong spots, fullscreen (16:9) was fine.
 - **Mouse:** the game ignores `SetCursorPos`; `SendInput` moves its cursor (only while it is the foreground window) and
   switches the game's input hints to mouse and keyboard. No world position under the mouse was found in memory.
+- **Keys (live 2026-12-08, keyboard preset):** `SendInput` arrows move, D interacts, Tab opens the map; a mouse click
+  picks a dialogue option. `SetForegroundWindow` needs an Alt press first. After a `SetForegroundWindow` (or Escape on a
+  popup) the game sometimes takes Escape but ignores every gameplay key until an Alt+Tab away and back.
 
 ## 7. Open questions
 

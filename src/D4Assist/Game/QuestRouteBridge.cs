@@ -37,6 +37,9 @@ public sealed class QuestRouteBridge
     /// <summary>The ping holds while the player stays this close to the point just reached.</summary>
     public const float HoldRadius = 10f;
 
+    /// <summary>Closer than this to the lead actor the ping keeps its next point: he is beside the player, so it says nothing more.</summary>
+    public const float LeadCloseRadius = 3f;
+
     /// <summary>At the end of a route's part (QuestRoute.Sections) the ping waits this long for the quest to move on, then leads
     /// on to the next part.</summary>
     public static readonly TimeSpan SectionWait = TimeSpan.FromSeconds(6);
@@ -63,6 +66,9 @@ public sealed class QuestRouteBridge
     private Vector2? _player;
     private Vector2? _holdAt;
     private bool _muted;
+    // Where the route's lead actor (Meshif) stood at the last actor poll, null when he isn't in the live list; and whether the ping follows him.
+    private Vector2? _lead;
+    private bool _followingLead;
 
     /// <summary>True while a route leads, when D-pad left mutes and unmutes it.</summary>
     public bool IsActive { get { lock (_gate) return _active is not null; } }
@@ -103,7 +109,13 @@ public sealed class QuestRouteBridge
 
     private void OnActors(IReadOnlyList<ActorState> actors)
     {
-        if (_active is not null || _player is not { } player) return;
+        if (_active is { } active)
+        {
+            _lead = NearestLead(active, actors);
+            if (_player is { } now) Lead(now);
+            return;
+        }
+        if (_player is not { } player) return;
         foreach (var route in _worldRoutes.Where(r => !_finished.Contains(r.Route.Name) && !_awaitingReturn.Contains(r.Route.Name)
             && InArea(r, player)))
         {
@@ -112,6 +124,14 @@ public sealed class QuestRouteBridge
             Start(route, $"actor {_nameOf(seen.ActorSno) ?? seen.ActorSno.ToString()} at ({seen.X:F1},{seen.Y:F1})");
             return;
         }
+    }
+
+    // The nearest live actor of the route's lead SNO to the player; null when the route has none or he isn't in view.
+    private Vector2? NearestLead(LoadedQuestRoute route, IReadOnlyList<ActorState> actors)
+    {
+        if (route.LeadSno is not { } sno || _player is not { } player) return null;
+        return actors.Where(a => a.ActorSno == sno).Select(a => new Vector2(a.X, a.Y))
+            .OrderBy(p => Vector2.DistanceSquared(p, player)).Cast<Vector2?>().FirstOrDefault();
     }
 
     private void OnPlayer(Vector2 player)
@@ -196,6 +216,14 @@ public sealed class QuestRouteBridge
             Log($"ROUTE {route.Route.Name} leading on to point {guide.Reached + 1} of {guide.Count}");
         }
         if (_muted || _holdAt is not null || guide.Target is not { } target) { _ping.Silence(); return; }
+        // The quest goes on along the companion's path, so while he is in view the ping leads to him, not to the next point.
+        if (_lead is { } lead && Vector2.Distance(player, lead) > LeadCloseRadius) target = lead;
+        bool following = _lead is not null && target == _lead;
+        if (following != _followingLead)
+        {
+            _followingLead = following;
+            Log($"ROUTE {route.Route.Name} {(following ? "following the lead actor" : "lead actor out of view: leading to the next point")}");
+        }
         var (right, up) = ScreenDirections.ToScreen(target.X - player.X, target.Y - player.Y);
         _ping.Aim(right, up, Vector2.Distance(player, target));
     }
@@ -246,6 +274,8 @@ public sealed class QuestRouteBridge
         _active = null;
         _guide = null;
         _holdAt = null;
+        _lead = null;
+        _followingLead = false;
         _muted = false; // the mute is for the route leading now: the next one starts audible, as its announcement says
         _ping.Silence();
     }

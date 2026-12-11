@@ -185,16 +185,31 @@ public class QuestRouteTests
         public double Now;
         public TimeSpan Clock;
         public QuestRouteBridge Bridge;
+        public List<string> Log = [];
 
         public Rig(LoadedQuestRoute? route = null)
         {
             Ping = new GuidePingPlayer(Mixer, () => Now, autoTick: false);
-            route ??= new LoadedQuestRoute(QuestRouteCatalog.SandstormShelters, new HashSet<int> { GuideActor }, Start, [A, B, C], PalaceSteps);
-            Bridge = new QuestRouteBridge(Feed, [route], Ping, Speech, pad: Pad, clock: () => Clock);
+            route ??= new LoadedQuestRoute(QuestRouteCatalog.SandstormShelters, new HashSet<int> { GuideActor }, Start, [A, B, C], PalaceSteps, GuideActor);
+            Bridge = new QuestRouteBridge(Feed, [route], Ping, Speech, pad: Pad, log: Log.Add, clock: () => Clock);
             Feed.RaiseWorld(World);
         }
 
         private Vector2 _last;
+
+        // Which ear the guide ping sounds in after the last poll: right minus left energy.
+        public long Pan()
+        {
+            Now += 2;
+            Mixer.Render(new short[AudioFormat.SampleRate * AudioFormat.Channels], AudioFormat.SampleRate);
+            Feed.RaisePlayer(_last);
+            Ping.Tick();
+            var buffer = new short[AudioFormat.SampleRate / 10 * AudioFormat.Channels];
+            Mixer.Render(buffer, buffer.Length / AudioFormat.Channels);
+            long left = 0, right = 0;
+            for (int i = 0; i + 1 < buffer.Length; i += 2) { left += Math.Abs((int)buffer[i]); right += Math.Abs((int)buffer[i + 1]); }
+            return right - left;
+        }
 
         public void Move(Vector2 p) { Now += 0.1; Clock += TimeSpan.FromSeconds(0.1); _last = p; Feed.RaisePlayer(p); }
 
@@ -226,6 +241,38 @@ public class QuestRouteTests
 
         Assert.Equal(["Guía de refugios."], rig.Speech.Texts);
         Assert.True(rig.Pings());
+    }
+
+    [Fact]
+    public void While_the_lead_actor_is_in_view_the_ping_leads_to_him_not_to_the_next_shelter()
+    {
+        var rig = new Rig();
+        rig.Move(Start);
+        long towardShelter = rig.Pan();
+        Assert.NotEqual(0, towardShelter);
+
+        // Meshif walks the other way round: to the opposite side of the player from shelter A.
+        var away = Start - (A - Start);
+        rig.Feed.RaiseActors(new ActorState(2, GuideActor, away.X, away.Y, 0));
+
+        Assert.Equal(-Math.Sign(towardShelter), Math.Sign(rig.Pan()));
+        Assert.Contains(rig.Log, l => l.Contains("following the lead actor"));
+    }
+
+    [Fact]
+    public void When_the_lead_actor_leaves_the_actor_list_the_ping_returns_to_the_next_shelter()
+    {
+        var rig = new Rig();
+        rig.Move(Start);
+        long towardShelter = rig.Pan();
+        var away = Start - (A - Start);
+        rig.Feed.RaiseActors(new ActorState(2, GuideActor, away.X, away.Y, 0));
+        Assert.NotEqual(Math.Sign(towardShelter), Math.Sign(rig.Pan()));
+
+        rig.Feed.RaiseActors(new ActorState(1, OtherActor, Start.X, Start.Y, 0));
+
+        Assert.Equal(Math.Sign(towardShelter), Math.Sign(rig.Pan()));
+        Assert.Contains(rig.Log, l => l.Contains("lead actor out of view"));
     }
 
     [Fact]

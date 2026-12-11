@@ -36,7 +36,7 @@ public static class QuestRouteLoader
                 log($"Quest route '{route.Name}': no target markers; route off.");
                 return null;
             }
-            return new LoadedQuestRoute(route, activation, points[0], points); // a trail: the set lists it in walking order
+            return new LoadedQuestRoute(route, activation, points[0], points, LeadSno: LeadSno(route, groups, resolve)); // a trail: the set lists it in walking order
         }
 
         var start = markers.FirstOrDefault(m => m.Group == groups.Quest && m.Sno == quest);
@@ -48,8 +48,11 @@ public static class QuestRouteLoader
 
         var from = Flat(start.Position);
         var end = End(route, groups, resolve, questMarkers, log);
-        return new LoadedQuestRoute(route, activation, from, RouteOrder.FromStart(from, points, end), end);
+        return new LoadedQuestRoute(route, activation, from, RouteOrder.FromStart(from, points, end), end, LeadSno(route, groups, resolve));
     }
+
+    private static int? LeadSno(QuestRoute route, QuestRouteGroups groups, Func<int, string, int?> resolve) =>
+        route.LeadActor is null ? null : resolve(groups.Actor, route.LeadActor);
 
     private static Vector2? End(
         QuestRoute route, QuestRouteGroups groups, Func<int, string, int?> resolve, Func<int, IReadOnlyList<PlacedMarker>> questMarkers,

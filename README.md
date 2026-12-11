@@ -92,9 +92,10 @@ places, ignoring objectives; hold it again for "Guía: objetivos.". Each new dun
 In the big seasonal dungeons with side dungeons inside, it also leads to the side dungeons' entrances you haven't used yet,
 even before you've seen them.
 
-**Sandstorm.** In the desert quest where Meshif leads you through the sandstorm, the guide ping leads you from shelter
-to shelter ("Shelter 1 of 3" and so on), waits while you're sheltering, and after the third one takes you to Meshif on
-the palace steps.
+**Sandstorm.** In the desert quest where Meshif leads you through the sandstorm, the guide ping leads you to
+Meshif while he is near you, and to the next shelter when he is too far away. Each shelter is announced ("Shelter 1 of
+3" and so on), the ping waits while you're sheltering, and after the third one it takes you to Meshif on the palace
+steps.
 
 **Sounds on things.** They repeat from where the thing is, louder as you get closer:
 

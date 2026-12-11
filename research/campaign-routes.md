@@ -58,7 +58,7 @@ holds only a row of 6 invisible collision cubes at X≈−491, Y 22..59.
 - **Follow Meshif (issue #12):** the quest goes on along Meshif's own path (a swarm waits between shelters 2 and 3), so a straight
   line to the next shelter can skip it or cross a wall. While the guide actor is in the live actor list the ping leads to
   his position (nearest instance), and falls back to the next shelter when he is out of view (the shelters lie beyond the
-  ~65-unit actor range). Unverified live: how often his position refreshes and whether he stays listed when far ahead.
+  ~65-unit actor range). Played live through the whole quest by the PR #13 author (2026-12-10).
 - Quest step texts: StringList `Quest_<quest name>`, labels `Phase<uid>OutsideSubzoneHeader` / `Callback<n>Header`
   (enUS read through `SnoStore.Strings`).
 - **Safe zone size** (corrected 2026-10-01): the actor bounds say nothing, but the trigger's proximity shape does: a box

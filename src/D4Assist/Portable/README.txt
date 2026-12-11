@@ -217,8 +217,8 @@ instead. Outside dungeons it leads to the
 nearest place your quest marks on the map and says the quest and how far;
 press it again for the next place, and after the last one it turns off. In the
 desert sandstorm quest it
-mutes and unmutes the ping that leads you from shelter to shelter and on to
-Meshif on the palace steps. While a game menu
+mutes and unmutes the ping that leads you after Meshif, or to the next shelter
+when he is too far away, and on to the palace steps. While a game menu
 is open the D-pad does nothing, because there it belongs to the game. On the
 keyboard, Ctrl+Alt+Shift+G does the same as left on the D-pad, also in menus.
 While Diablo IV isn't the window in front (you play something else), the

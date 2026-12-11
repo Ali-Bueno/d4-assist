@@ -469,6 +469,8 @@ reasoning: [campaign-routes](../../research/campaign-routes.md).
   point it leads on to the route's end, if it has one; there it chimes, speaks "Fin de la guía de refugios.", stops and
   doesn't restart until the world changes.
 - It stops when the player is more than 150 units from the start, every point and the end, and on any world change.
+- A route with a `LeadActor` (Meshif) leads to that actor, nearest instance, while it is in the live actor list and more
+  than 3 units away; otherwise to the next point. Reaching points and holding at them don't change.
 - A trail (`RouteKind.Trail`, no quest marker) is a row of markers the set lists in walking order; it starts at the
   first, and only a live quest actor starts it. It speaks "Guía del rastro de pétalos.", counts a point reached within
   6 units, leads straight on without holding, and speaks only "Fin del rastro." at its last point.

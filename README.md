@@ -153,7 +153,8 @@ volume, and change how fast the repeating ones repeat, by group or one by one. T
 General tab has the Diablo IV folder and a Browse button to choose another one.
 
 Ctrl+Alt+Shift plus a number from 1 to 8 plays each sound with its name, so you can learn them: exit, open floor, wall,
-door, unexplored exit, quest sound, guide ping and arrival.
+door, unexplored exit, quest sound, guide ping and arrival. For every other sound, Ctrl+Alt+Shift+9 steps forward through
+all of them and Ctrl+Alt+Shift+0 steps back: each press says the sound's group and name, then plays it.
 
 Ctrl+Alt+Shift+X says your level and how much experience is left to the next one; at the level cap, your paragon level
 and what is left to the next.

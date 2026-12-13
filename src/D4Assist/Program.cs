@@ -737,6 +737,10 @@ internal static class Program
         // The settings window edits a copy of the last saved config; the sound part plays live, the rest applies on restart.
         var savedConfig = config.Clone();
         var preview = new CuePreview(mixer, loopSounds, config.RadarFrame);
+        // Every sound by name on Ctrl+Alt+Shift+9 (next) and 0 (previous).
+        var glossary = new SoundGlossary(speech, () => SettingsStrings.For(language.Current), preview.PlayFull);
+        hotkeys.GlossaryNextPressed += glossary.Next;
+        hotkeys.GlossaryPreviousPressed += glossary.Previous;
         using var tray = new TrayApp(SettingsStrings.For(language.Current), () =>
         {
             var visit = new SettingsSession(savedConfig, configPath, liveSound);

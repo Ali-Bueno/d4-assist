@@ -573,6 +573,9 @@ a dungeon's markers after the player leaves it.
   32 ms; logs `Pad: … connected (hat min-max)`, per connection `first report: N bytes, id N, hat N|none` and `hat moved to N` (a hat that never
   moves vs a pad that sends nothing), `first D-pad left`, a pad with no hat switch, or why it can't open one and `Input/CombinedPad` drops a second copy of the same
   press within 200 ms (Steam Input / DS4Windows also expose the pad as a virtual Xbox pad). Not saved to `d4assist.json`.
+- **Ctrl+Alt+Shift+9 / 0** (keyboard, while the game is in front) — the sound glossary (player request 2026-12-13, unit-tested,
+  not live-tested): steps forward / back through every `SoundCue` (31), wrapping; says the settings window's group and name
+  for it, then plays it at full level through `CuePreview.PlayFull` 700 ms later unless another step came. `SoundGlossary`.
 - **Ctrl+Alt+Shift+1..8** (keyboard, while the game is in front) — sound examples, e.g. for a video without a fight's noise (user request
   2026-09-29): the name is spoken, then 1 exit, 2 open floor, 3 wall, 4 door, 5 unexplored exit (radar cues, once per
   direction up/right/down/left), 6 the quest loop twice, 7 the guide ping three times, 8 the arrival chime. One example

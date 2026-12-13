@@ -38,6 +38,9 @@ public sealed class CuePreview(AudioMixer mixer, IReadOnlyDictionary<string, flo
     /// <summary>The master volume is heard on the quest loop, the cue most players know.</summary>
     public void PlayMaster() => Play(SoundCue.QuestObjective, CueLevel.Full);
 
+    /// <summary>The cue at its designed level, whatever the settings: the sound glossary's.</summary>
+    public void PlayFull(SoundCue cue) => Play(cue, CueLevel.Full);
+
     public void Stop() => mixer.StopPreview();
 
     private void Play(SoundCue cue, CueLevel level)

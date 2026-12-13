@@ -158,6 +158,11 @@ door, unexplored exit, quest sound, guide ping and arrival.
 Ctrl+Alt+Shift+X says your level and how much experience is left to the next one; at the level cap, your paragon level
 and what is left to the next.
 
+Ctrl+Alt+Shift+W says where you are: the area and its region, which part of the map you're in (up-left, center and so on,
+or northwest with compass directions), and the nearest waypoint with its distance and direction, and whether you still
+have to activate it. For example: "Kyovashad, Fractured Peaks. Part of the map: up. Nearest waypoint: Kyovashad, 40 meters,
+down-left."
+
 Left on the D-pad turns the guide on and off in dungeons (Xbox controllers, PlayStation's DualSense or DualShock 4, and other gamepads);
 it acts when you let go of the button, and holding it for a second switches between objectives and exploring instead.
 Outside dungeons it leads to the nearest place your quest marks on the map and says the quest and how far; press it again
@@ -167,11 +172,20 @@ D-pad does nothing, because there it belongs to the game. On the keyboard, Ctrl+
 D-pad, also in menus. While Diablo IV isn't the window in front (you play something else), the D-pad and the keys of the
 program do nothing and are left to the other programs; only Ctrl+Alt+Shift+C (settings) and Ctrl+Alt+Shift+Q (exit) work.
 
-**Map menu.** With the world map open, Shift+F1 opens the map menu: Waypoints, Dungeons, Cellars and Strongholds
-(those not yet freed), and Boss lairs on a Torment tier. Up and down choose, Enter opens a list, Escape goes back to the menu and closes it from there. Every list is nearest first; Enter puts the mouse
+**Map menu.** With the world map open, Shift+F1 opens the map menu: Waypoints, Quests, Waypoints not activated, Dungeons,
+Cellars and Strongholds (those not yet freed), and Boss lairs on a Torment tier. Up and down choose, Enter opens a list, Escape goes back to the menu and closes it from there. Every list is nearest first; Enter puts the mouse
 cursor on the entry and zooms the map out if needed. An entry too far for the map puts the cursor on the activated waypoint
 nearest to it: travel there and choose the entry again. A dungeon, cellar or stronghold chosen with Enter is also where D-pad left
 leads first, from up to 1500 meters away, until you reach it.
+
+**Quest list.** In the map menu, Quests lists the quests you have in progress that the map marks in this world, nearest
+first, each with the distance and direction to its nearest place: so you know which quest is the shorter way before you
+set out. Enter puts the cursor on the quest's place, and D-pad left then leads there first.
+
+**Waypoints not activated.** In the map menu, this lists the waypoints of this world you haven't activated yet, nearest
+first, with their region. Enter works as in the other lists: if the waypoint is too far for the map, the cursor goes to
+the activated waypoint nearest to it, and once you're within 1500 meters D-pad left leads you to it. Waypoints of an
+expansion you don't own are listed too.
 
 **Waypoint list.** In the map menu, Waypoints lists the waypoints you have activated in this world, nearest first.
 Up and down read them (name, distance and direction), Enter puts the mouse cursor on the chosen waypoint and closes the

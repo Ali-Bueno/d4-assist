@@ -415,6 +415,36 @@ internal static class Program
             () => { PlayerExperience? read = null; session.Query(r => read = r.ReadExperience()); return read; },
             speech, language, Console.WriteLine);
         hotkeys.ExperienceKeyPressed += experience.Announce;
+        // Ctrl+Alt+Shift+W: where the player is (area and region, the part of the map, the nearest waypoint). Always logged too.
+        var zones = new ZoneCatalog(store, schema);
+        PlayerState? playerSpot = null; // a reference, so the poll thread and the key thread never see half a spot
+        IReadOnlyList<MarkedActor> mapMarks = [];
+        session.WorldChanged += (_, _, _) => { playerSpot = null; mapMarks = []; };
+        // A torn read gives a spot far outside any world (QuestPathBridge).
+        session.PlayerMoved += p => { if (ActorFilter.InWorld(new Vector3(p.X, p.Y, p.Z))) playerSpot = p; };
+        session.MapMarkersRead += markers => mapMarks = markers;
+        var where = new WhereAnnouncer(
+            () => playerSpot is { } at ? (at.X, at.Y) : null, () => session.CurrentWorldSno, allWaypoints,
+            w => { lock (cascGate) return waypointCatalog.Name(w, SpeechLanguages.GameLocale(language.Current)); },
+            readActivatedWaypoints,
+            here =>
+            {
+                // The map's marker of the player names the level area they stand in.
+                if (StrongholdTargeting.PlayerArea(mapMarks, new Vector2((float)here.X, (float)here.Y)) is not { } area) return null;
+                string locale = SpeechLanguages.GameLocale(language.Current);
+                lock (cascGate)
+                {
+                    string?[] names =
+                    [
+                        store.Name(area) is { } name ? store.Text(locale, "LevelArea_" + name, "Name") : null,
+                        zones.TerritoryName(area, locale), zones.Name(area, locale),
+                    ];
+                    var said = names.Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().ToList();
+                    return said.Count > 0 ? string.Join(", ", said) : null;
+                }
+            },
+            speech, language, config.CompassDirections ? DirectionStyle.Compass : DirectionStyle.Screen, Console.WriteLine);
+        hotkeys.WhereKeyPressed += where.Announce;
         // In a game menu (inventory, map...) the D-pad navigates the menu, so presses there never toggle the guide; the key still does.
         // The pad is read whatever window has the focus: in another game, or with Diablo IV closed, its D-pad isn't ours.
         // A swallowed press is always logged with its reason: presses are rare, and a tester's pad that "does nothing" needs it.
@@ -476,6 +506,19 @@ internal static class Program
                 objectives is null ? null : walkedThrough => { objectives.Rearm(walkedThrough); portals!.Rearm(); lockedDoors.Rearm(); navigation.Rearm(); },
                 () => routeBridge?.IsActive == true || pathBridge?.TakesPad == true, () => objectives?.BossFight == true);
         var routes = routesEnabled ? LoadQuestRoutes(store, schema, cascGate, debug) : [];
+        // The places the map marks for the quests in progress: where D-pad left leads, and the map menu's quest list.
+        IReadOnlyList<QuestMapPlace> QuestPlacesOf(IReadOnlyList<MarkedActor> markers)
+        {
+            IReadOnlyList<int>? owned = null;
+            session.Query(r => owned = r.ReadOwnedQuests());
+            IReadOnlyDictionary<int, uint>? FindPhases(IReadOnlyDictionary<int, IReadOnlySet<uint>> quests)
+            {
+                IReadOnlyDictionary<int, uint>? found = null;
+                session.Query(r => found = r.FindQuestPhases(quests));
+                return found;
+            }
+            return QuestMapPlaces(markers, owned, FindPhases, questHistory, store, questScripts, language, cascGate, debug ? Console.WriteLine : null);
+        }
         if (guidePing is not null && routes.Count > 0)
             routeBridge = new QuestRouteBridge(session, routes, guidePing, speech, language, pad, store.Name, debug ? Console.WriteLine : null);
         if (routeBridge is not null) session.QuestMovedOn += routeBridge.OnQuestMovedOn;
@@ -525,18 +568,7 @@ internal static class Program
             // The session sets the world's kind before it raises the world change.
             pathBridge = new QuestPathBridge(
                 session, _ => session.CurrentWorldKind is WorldKind.Overworld or WorldKind.RadarOnly,
-                markers =>
-                {
-                    IReadOnlyList<int>? owned = null;
-                    session.Query(r => owned = r.ReadOwnedQuests());
-                    IReadOnlyDictionary<int, uint>? FindPhases(IReadOnlyDictionary<int, IReadOnlySet<uint>> quests)
-                    {
-                        IReadOnlyDictionary<int, uint>? found = null;
-                        session.Query(r => found = r.FindQuestPhases(quests));
-                        return found;
-                    }
-                    return QuestMapPlaces(markers, owned, FindPhases, questHistory, store, questScripts, language, cascGate, debug ? Console.WriteLine : null);
-                },
+                QuestPlacesOf,
                 (world, from, to) =>
                 {
                     var props = openWorldProps?.Walls();
@@ -577,7 +609,6 @@ internal static class Program
         using var mapKeys = config.WaypointListEnabled ? new MapListKeys(Console.WriteLine) : null;
         if (mapKeys is not null)
         {
-            var zones = new ZoneCatalog(store, schema);
             var bounties = new HelltideBountyCatalog(store, schema);
             var whispers = new WhisperCatalog(store, schema);
             var whisperQuests = new Lazy<IReadOnlySet<int>>(() =>
@@ -655,19 +686,25 @@ internal static class Program
                     }
                 },
                 eventsReading: () => mapBounties.Reading,
-                placeLists: MapPlaceLists(entranceCatalog, new StrongholdCatalog(store, schema), waypointCatalog, zones, store,
-                    language, cascGate, () =>
-                    {
-                        int? tier = null;
-                        session.Query(r => tier = r.ReadWorldTier());
-                        return tier;
-                    },
-                    () =>
-                    {
-                        IReadOnlySet<int>? completed = null;
-                        session.Query(r => completed = r.ReadCompletedQuests());
-                        return completed;
-                    }),
+                placeLists:
+                [
+                    // How far each quest in progress is (player request 2026-12-13): the places the map marks for them in this world.
+                    new(MapListKind.Quests, () => MapQuestList.Places(QuestPlacesOf(mapMarks), session.CurrentWorldSno), NearestPerName: true),
+                    NotActivatedWaypoints(allWaypoints, waypointCatalog, readActivatedWaypoints, language, cascGate),
+                    .. MapPlaceLists(entranceCatalog, new StrongholdCatalog(store, schema), waypointCatalog, zones, store,
+                        language, cascGate, () =>
+                        {
+                            int? tier = null;
+                            session.Query(r => tier = r.ReadWorldTier());
+                            return tier;
+                        },
+                        () =>
+                        {
+                            IReadOnlySet<int>? completed = null;
+                            session.Query(r => completed = r.ReadCompletedQuests());
+                            return completed;
+                        }),
+                ],
                 // D-pad left leads to the place Enter chose (user request 2026-11-06).
                 placeChosen: choice => pathBridge?.Choose(store.Name(choice.WorldSno) ?? "", choice.Name, new Vector2((float)choice.X, (float)choice.Y)));
             session.WorldChanged += (_, _, _) => waypointList.OnWorldChanged();
@@ -1119,6 +1156,25 @@ internal static class Program
             new(MapListKind.Strongholds, Strongholds),
             new(MapListKind.Lairs, () => Of(EntranceKind.BossLair), () => worldTier() >= WorldTierCondition.FirstTorment),
         ];
+    }
+
+    // The map menu's list of the waypoints the player's saved data doesn't list as activated (player request 2026-12-13), each
+    // with its region; offered only while that data reads, so an unreadable list is never taken for "all activated".
+    internal static MapPlaceList NotActivatedWaypoints(IReadOnlyList<Waypoint> all, WaypointCatalog catalog,
+        Func<IReadOnlySet<int>, IReadOnlyList<int>?> readActivated, LanguageSetting language, object cascGate)
+    {
+        IReadOnlySet<int> levelAreas = all.Select(w => w.LevelAreaSno).ToHashSet();
+        return new(MapListKind.NotActivated, () =>
+        {
+            if (readActivated(levelAreas) is not { } activated) return [];
+            string locale = SpeechLanguages.GameLocale(language.Current);
+            lock (cascGate)
+                return
+                [
+                    .. all.Where(w => !activated.Contains(w.LevelAreaSno)).DistinctBy(w => w.LevelAreaSno)
+                        .Select(w => new MapPlace(catalog.Name(w, locale), catalog.Zone(w, locale), w.WorldSno, w.Position.X, w.Position.Y)),
+                ];
+        }, () => readActivated(levelAreas) is not null);
     }
 
     // The difficulty statue's menu is no screen of the registry, so the menu watch misses it; its own pointer tells (live

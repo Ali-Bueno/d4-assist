@@ -582,6 +582,10 @@ a dungeon's markers after the player leaves it.
   while a game menu is open (no menu uses it). `Input/GlobalHotkeys` joins the pads' `CombinedPad` after the menu gate.
 - **Ctrl+Alt+Shift+E** (keyboard, while the game is in front) — holding D-pad left: the guide's mode, objectives or exploring.
 - **Shift+F1** (keyboard, world map only) — the map menu (user request 2026-11-06): "Kartenmenü. Wegpunkte, 1 von 3." with
+  two lists added on a player request of 2026-12-13 (not live-tested): Quests (`MapQuestList`, the places `Program.QuestMapPlaces`
+  finds among the map's markers, the same D-pad left leads to, one entry per quest at its nearest place:
+  `MapPlaceList.NearestPerName`) and Waypoints not activated (`Program.NotActivatedWaypoints`, offered while the activated
+  list reads); then
   Wegpunkte, Dungeons, Keller and Stützpunkte (`MapPlaceList`, `Program.MapPlaceLists`; strongholds = `StrongholdCatalog`, the 21
   `zone_progress` `arCamps` quests at their `vecStartLocation`, freed or not, region of the nearest waypoint); Enter opens a list, Escape in a list goes back to
   the menu, in the menu it closes. Dungeons are the `DGN_*` entrances of `DungeonEntranceCatalog` (146 in the open world,
@@ -657,6 +661,12 @@ a dungeon's markers after the player leaves it.
   (`Level` = `Level_Cap`), the paragon level and what is left to the next. `ExperienceAnnouncer` reads the player's ACD
   attributes `Level`, `Level_Cap`, `Experience_Next_Lo/Hi`, `Paragon_Level`, `Paragon_Experience_Next_Lo/Hi`
   (research/client-memory.md §4); every press logs `XP …` with what it read.
+- **Ctrl+Alt+Shift+W** (keyboard, while the game is in front) — where the player is (player request 2026-12-13, not
+  live-tested): "Kyovashad, Fractured Peaks. Part of the map: up. Nearest waypoint: Kyovashad, 40 meters, down-left."
+  `WhereAnnouncer` says the level area of the map's player marker (`StrongholdTargeting.PlayerArea`) with its territory and
+  zone (`ZoneCatalog`), the ninth of the map the player stands in (`MapPart`: the box around the world's waypoints in screen
+  axes, cut in three each way; none in a world with fewer than three waypoints), and the nearest waypoint of the world, said
+  as not activated when the saved data doesn't list it; every press logs `WHERE …`.
 - **Ctrl+Alt+Shift+C** (keyboard, anywhere) — opens the settings window (see Notification area and settings window).
 - **Ctrl+Alt+Shift+Q** (keyboard, anywhere) — exits the app at once, as Exit in the notification-area menu.
 

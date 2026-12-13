@@ -866,6 +866,78 @@ public class WaypointListBridgeTests
         Assert.Equal(new MapPlaceChoice("Farobru Pit", OpenWorld, FarobruDungeon.X, FarobruDungeon.Y), chosen);
     }
 
+    // The quest list (player request 2026-12-13): how far each quest in progress is, by its nearest place.
+    [Fact]
+    public void The_quest_list_says_each_quest_once_with_the_distance_to_its_nearest_place()
+    {
+        MapPlaceChoice? chosen = null;
+        IReadOnlyList<QuestMapPlace> marked =
+        [
+            new(1, "Wounded Souls", 10, new Vector2(681.64f, 250)),
+            new(1, "Wounded Souls", 11, new Vector2(681.64f, -310.26f)),
+            new(2, "Call of the Ancients", 12, new Vector2(681.64f, -10.26f)),
+        ];
+        IReadOnlyList<MapPlaceList> lists = [new(MapListKind.Quests, () => MapQuestList.Places(marked, OpenWorld), NearestPerName: true)];
+        var (_, keys, speech, mouse) = Create([GeaKul], placeLists: lists, placeChosen: c => chosen = c);
+
+        keys.Open();
+        keys.Down();
+        Assert.Equal("Quests, 2 of 2.", speech.Last);
+        keys.Enter();
+        Assert.StartsWith("Quests by distance: 2. Wounded Souls, 100 meters, ", speech.Last);
+        Assert.EndsWith("1 of 2.", speech.Last);
+        keys.Down();
+        Assert.StartsWith("Call of the Ancients, 400 meters, ", speech.Last);
+        Assert.EndsWith("2 of 2.", speech.Last);
+
+        // Enter puts the cursor on the quest's place and makes it where D-pad left leads.
+        keys.Enter();
+        Assert.Equal("Cursor on Call of the Ancients.", speech.Last);
+        Assert.NotNull(mouse.Moved);
+        Assert.Equal(new MapPlaceChoice("Call of the Ancients", OpenWorld, 681.64f, -10.26f), chosen);
+    }
+
+    [Fact]
+    public void The_quest_list_leaves_out_a_quests_hidden_places_unless_it_has_no_other()
+    {
+        IReadOnlyList<QuestMapPlace> marked =
+        [
+            new(1, "Shown", 10, new Vector2(0, 0)),
+            new(1, "Shown", 11, new Vector2(5, 5), Hidden: true),
+            new(2, "Only hidden", 12, new Vector2(9, 9), Hidden: true),
+        ];
+
+        var places = MapQuestList.Places(marked, OpenWorld);
+
+        Assert.Equal([new MapPlace("Shown", null, OpenWorld, 0, 0), new MapPlace("Only hidden", null, OpenWorld, 9, 9)], places);
+    }
+
+    // The waypoints not activated yet (player request 2026-12-13) are a list like the dungeons'.
+    [Fact]
+    public void A_list_of_waypoints_not_activated_reads_like_any_place_list()
+    {
+        IReadOnlyList<MapPlaceList> lists =
+        [
+            new(MapListKind.NotActivated, () => [new MapPlace("Zarbinzet", "Hawezar", OpenWorld, -236, 386), new MapPlace("Hideout", null, OtherWorld, 0, 0)]),
+        ];
+        var (_, keys, speech, _) = Create([GeaKul], placeLists: lists);
+
+        keys.Open();
+        keys.Down();
+        Assert.Equal("Waypoints not activated, 2 of 2.", speech.Last);
+        keys.Enter();
+
+        Assert.StartsWith("Waypoints not activated by distance: 1. Zarbinzet, Hawezar, ", speech.Last);
+    }
+
+    [Fact]
+    public void Every_language_names_every_list_of_the_map_menu()
+    {
+        foreach (var language in Enum.GetValues<SpeechLanguage>())
+            foreach (var kind in Enum.GetValues<MapListKind>())
+                Assert.NotEmpty(D4Assist.Strings.MapMenuStrings.For(language).Name(kind));
+    }
+
     private static (WaypointListBridge, FakeKeys, FakeSpeech, FakeMouse) Create(
         int[]? activated, MapView? view = null, int world = OpenWorld, Func<bool>? foreground = null, Func<Waypoint, string?>? regionOf = null,
         Func<MarkedActor, HelltidePlace?>? helltidePlace = null, IReadOnlyList<HelltideRegion>? helltides = null,

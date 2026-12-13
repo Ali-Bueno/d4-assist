@@ -76,7 +76,7 @@ public sealed record HelltidePlace(string Name, string? Region, string? Area);
 public sealed record WhisperEvent(string Name, string? Region, double X, double Y, int WorldSno, int Favors, Func<int?>? MinutesLeft = null, bool IsEvent = false, Func<int?>? MinutesToStart = null);
 
 /// <summary>A list of the map menu on Shift+F1 (user request 2026-11-06).</summary>
-public enum MapListKind { Waypoints, Dungeons, Cellars, Strongholds, Lairs }
+public enum MapListKind { Waypoints, Dungeons, Cellars, Strongholds, Lairs, Quests, NotActivated }
 
 /// <summary>A place of a map menu list other than the waypoints: its name and region in the current language (region null when
 /// unknown), its world and spot.</summary>
@@ -84,7 +84,22 @@ public sealed record MapPlace(string Name, string? Region, int WorldSno, double 
 
 /// <summary>A list of the map menu: its kind, its places (asked anew each time it opens, so names follow the language and
 /// filters read the game anew), and whether the menu offers it now (null: always).</summary>
-public sealed record MapPlaceList(MapListKind Kind, Func<IReadOnlyList<MapPlace>> Places, Func<bool>? Shown = null);
+/// <param name="NearestPerName">Of several places of one name the list keeps the nearest alone (a quest marks a step with
+/// several places: the list says how far each quest is).</param>
+public sealed record MapPlaceList(MapListKind Kind, Func<IReadOnlyList<MapPlace>> Places, Func<bool>? Shown = null, bool NearestPerName = false);
 
 /// <summary>A place chosen with Enter in a map menu list (not the waypoints): D-pad left leads to it (user request 2026-11-06).</summary>
 public sealed record MapPlaceChoice(string Name, int WorldSno, double X, double Y);
+
+/// <summary>The map menu's quest list (player request 2026-12-13: how far away each quest is).</summary>
+public static class MapQuestList
+{
+    /// <summary>The places the map marks for the quests in progress, as places of a list: a quest's places the game shows, or its
+    /// hidden ones when it shows none. The list keeps the nearest of each quest (MapPlaceList.NearestPerName).</summary>
+    public static IReadOnlyList<MapPlace> Places(IReadOnlyList<QuestMapPlace> places, int worldSno) =>
+    [
+        .. places.GroupBy(p => p.QuestName)
+            .SelectMany(quest => quest.Any(p => !p.Hidden) ? quest.Where(p => !p.Hidden) : quest)
+            .Select(p => new MapPlace(p.QuestName, null, worldSno, p.Position.X, p.Position.Y)),
+    ];
+}

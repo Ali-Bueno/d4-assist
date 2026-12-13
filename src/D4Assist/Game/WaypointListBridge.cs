@@ -10,7 +10,8 @@ namespace D4Assist.Game;
 /// <summary>
 /// The map menu on the world map (user request 2026-11-06): Shift+F1 opens it with the waypoints first, then the other lists it
 /// is given (dungeons, cellars; each only while it is offered); Enter opens a list, Escape in a list goes back to the menu and in
-/// the menu closes it. Without other lists Shift+F1 opens the waypoint list at once. Every list is nearest first; Enter zooms
+/// the menu closes it. Two more lists came with a player request of 2026-12-13: the quests in progress the map marks, each with the
+/// distance to its nearest place (which quest is the shorter way), and the waypoints not activated yet. Without other lists Shift+F1 opens the waypoint list at once. Every list is nearest first; Enter zooms
 /// the map out when that brings the entry into view, and an entry too far even zoomed out all the way puts the cursor on the
 /// activated waypoint nearest to it that the cursor reaches (zooming out for it), to travel there and choose the entry again.
 /// The waypoint list on the world map: Shift+F1 (only while the map shows and the game has the focus) lists the activated
@@ -229,7 +230,9 @@ public sealed class WaypointListBridge(
             return;
         }
         var (fromX, fromY) = _player is { } p ? (p.X, p.Y) : readMapView() is { } view ? (view.CenterX, view.CenterY) : (0f, 0f);
-        _list.Open(WaypointList.Build(places.Select(pl => (pl.Name, pl.Region, pl.X, pl.Y)), fromX, fromY));
+        var byDistance = WaypointList.Build(places.Select(pl => (pl.Name, pl.Region, pl.X, pl.Y)), fromX, fromY);
+        // Nearest first already: the first of each name is its nearest.
+        _list.Open(list.NearestPerName ? [.. byDistance.DistinctBy(e => e.Name)] : byDistance);
         (_mode, _inMapMenu) = (Mode.Places, true);
         speech.Output($"{string.Format(MapText.ListOpenedFormat, name, _list.Count)} {EntryText()}", interrupt: true);
     }

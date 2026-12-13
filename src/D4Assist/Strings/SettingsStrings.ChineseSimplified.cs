@@ -96,6 +96,7 @@ public sealed partial record SettingsStrings
         InterruptOnContextChange = "进入或离开地下城时打断朗读",
         RadarClosedDoors = "在雷达中显示关闭的门",
         LiveBarriers = "在雷达和向导中反映地下城屏障",
+        SmoothSound = "更流畅的声音（声音延迟 40 毫秒开始）",
         WaypointList = "在地图上列出传送点（Shift+F1）",
         WalletKey = "按 F2 读出余烬和灾厄之心",
         ExplorationGuide = "探索向导（方向键左键开启或关闭）",

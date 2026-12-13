@@ -94,6 +94,7 @@ public sealed partial record SettingsStrings
         InterruptOnContextChange = "Sprache unterbrechen beim Betreten oder Verlassen eines Dungeons",
         RadarClosedDoors = "Geschlossene Türen im Radar",
         LiveBarriers = "Dungeon-Barrieren im Radar und in der Führung",
+        SmoothSound = "Flüssigerer Klang (Klänge beginnen 40 ms später)",
         WaypointList = "Wegpunktliste auf der Karte (Umschalt+F1)",
         WalletKey = "Glut und Unheilsherzen auf F2",
         ExplorationGuide = "Erkundungsführung (Steuerkreuz links schaltet sie ein und aus)",

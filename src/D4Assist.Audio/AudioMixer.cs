@@ -26,6 +26,8 @@ public sealed class AudioMixer
 
     // A single boosted cue peaks below this, so only overlapping cues are ever compressed.
     private const float LimiterKnee = 0.8f;
+    // Past this the limiter's output is within 1% of full scale: the wave's top is flat, which is heard as distortion.
+    private const float SaturationLevel = 1.2f;
 
     public double MasterVolume { get; set; } = 1.0;
 
@@ -35,6 +37,15 @@ public sealed class AudioMixer
 
     /// <summary>Currently mixing voice count, for diagnostics/tests (never opens a device).</summary>
     public int ActiveVoiceCount { get { lock (_lock) return _voices.Count; } }
+
+    /// <summary>Buffers in which the limiter worked (the mix passed its knee), and those that reached full scale; diagnostics.</summary>
+    public long LimitedBuffers => Interlocked.Read(ref _limitedBuffers);
+    public long SaturatedBuffers => Interlocked.Read(ref _saturatedBuffers);
+
+    /// <summary>Voices cut off while sounding: stolen for a newer cue, or cleared by a pause; diagnostics.</summary>
+    public long CutVoices => Interlocked.Read(ref _cutVoices);
+
+    private long _limitedBuffers, _saturatedBuffers, _cutVoices;
 
     private readonly List<Voice> _voices = [];
     private readonly List<Voice> _guideVoices = [];
@@ -68,6 +79,7 @@ public sealed class AudioMixer
                         || (candidate.Priority == weakest.Priority && candidate.StartOrder < weakest.StartOrder))
                         weakest = candidate;
                 _voices.Remove(weakest);
+                Interlocked.Increment(ref _cutVoices);
             }
             _voices.Add(voice);
         }
@@ -173,6 +185,7 @@ public sealed class AudioMixer
             var mix = _mix;
             if (_paused)
             {
+                Interlocked.Add(ref _cutVoices, _voices.Count + _guideVoices.Count + _entityVoices.Count);
                 _voices.Clear(); _guideVoices.Clear(); _entityVoices.Clear(); _loops.RemoveAll(l => l.Stopping);
             }
             else
@@ -189,8 +202,14 @@ public sealed class AudioMixer
             }
             MixVoices(_previewVoices, mix, frameCount);
 
+            float peak = 0;
             for (int i = 0; i < sampleCount; i++)
+            {
+                peak = Math.Max(peak, Math.Abs(mix[i]));
                 buffer[i] = (short)(SoftLimit(mix[i]) * short.MaxValue);
+            }
+            if (peak > LimiterKnee) Interlocked.Increment(ref _limitedBuffers);
+            if (peak > SaturationLevel) Interlocked.Increment(ref _saturatedBuffers);
         }
     }
 

@@ -55,4 +55,10 @@ internal static class NativeWaveOut
 
     [DllImport("winmm.dll")]
     public static extern int waveOutClose(IntPtr hWaveOut);
+
+    [DllImport("avrt.dll", CharSet = CharSet.Unicode, EntryPoint = "AvSetMmThreadCharacteristicsW")]
+    public static extern IntPtr AvSetMmThreadCharacteristics(string taskName, out uint taskIndex);
+
+    [DllImport("avrt.dll")]
+    public static extern bool AvRevertMmThreadCharacteristics(IntPtr handle);
 }

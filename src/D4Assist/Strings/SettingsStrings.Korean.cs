@@ -96,6 +96,7 @@ public sealed partial record SettingsStrings
         InterruptOnContextChange = "던전에 들어가거나 나갈 때 음성 끊기",
         RadarClosedDoors = "레이더에 닫힌 문 표시",
         LiveBarriers = "레이더와 안내에 던전 장벽 반영",
+        SmoothSound = "더 매끄러운 소리(소리가 40ms 늦게 시작됨)",
         WaypointList = "지도에서 웨이포인트 목록 (Shift+F1)",
         WalletKey = "F2로 잔불과 흉악한 심장",
         ExplorationGuide = "탐색 안내 (방향 패드 왼쪽으로 켜고 끔)",

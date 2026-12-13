@@ -143,7 +143,8 @@ has one tab per sound group plus **Sound** (master volume, preview switch) and *
 - Speed changes the time between repetitions, never the pitch: the object and quest loops overlap or space out their copies
   (`D4Assist.Audio.LoopVoice` rate), the guide ping and NPC tap divide their interval.
 - **General** holds the other options (language, radar orientation, speech, announcements, guide, routes, outside dungeons,
-  closed doors, cue pauses). They take effect on restart; saving a change there offers to restart now.
+  closed doors, cue pauses, smoother sound: `SmoothSoundEnabled`, 5 queued 20 ms buffers in `WaveOutAudioOut` instead of 3).
+  They take effect on restart; saving a change there offers to restart now.
   Its first row is the Diablo IV folder (`InstallPath`, read-only, "Automatic" when empty) with **Browse...**
   (`Ui/InstallFolderPicker`: the picked folder or a `Diablo IV` up to three levels under it, else a warning and a retry).
 

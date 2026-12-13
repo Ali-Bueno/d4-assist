@@ -57,6 +57,8 @@ public sealed partial record SettingsStrings
     public required string InterruptOnContextChange { get; init; }
     public required string RadarClosedDoors { get; init; }
     public required string LiveBarriers { get; init; }
+    /// <summary>The check box for the longer sound queue (WaveOutAudioOut.SmoothBufferCount).</summary>
+    public required string SmoothSound { get; init; }
     public required string WaypointList { get; init; }
     public required string WalletKey { get; init; }
     public required string ExplorationGuide { get; init; }
@@ -170,6 +172,7 @@ public sealed partial record SettingsStrings
         InterruptOnContextChange = "Interrumpir la voz al entrar o salir de una mazmorra",
         RadarClosedDoors = "Puertas cerradas en el radar",
         LiveBarriers = "Barreras de las mazmorras en el radar y la guía",
+        SmoothSound = "Sonido más fluido (los sonidos empiezan 40 ms más tarde)",
         WaypointList = "Lista de puntos de ruta en el mapa (Mayús+F1)",
         WalletKey = "Ascuas y corazones funestos con F2",
         ExplorationGuide = "Guía de exploración (cruceta izquierda la activa y desactiva)",
@@ -281,6 +284,7 @@ public sealed partial record SettingsStrings
         InterruptOnContextChange = "Interrupt speech when entering or leaving a dungeon",
         RadarClosedDoors = "Closed doors in the radar",
         LiveBarriers = "Dungeon barriers in the radar and the guide",
+        SmoothSound = "Smoother sound (sounds start 40 ms later)",
         WaypointList = "Waypoint list on the map (Shift+F1)",
         WalletKey = "Cinders and Baneful Hearts on F2",
         ExplorationGuide = "Exploration guide (D-pad left turns it on and off)",

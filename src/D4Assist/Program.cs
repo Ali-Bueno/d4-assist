@@ -45,6 +45,8 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        // A blocking collection of the whole heap stops every thread, the audio one included, for longer than the sound queued.
+        System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
         if (args.Contains("--sound-test"))
         {
             using var testLog = LogFile.Start(AppContext.BaseDirectory);
@@ -248,7 +250,17 @@ internal static class Program
         var liveSound = new LiveSoundMix(SoundMix.From(config.Sound));
         var mixer = new AudioMixer();
         var loopSounds = LoadLoopSounds();
-        using var radarPlayer = new RadarCuePlayer(new WaveOutAudioOut(), mixer)
+        var waveOut = new WaveOutAudioOut(config.SmoothSoundEnabled);
+        // What may be heard as a glitch, counted and logged each minute it happened (player report 2026-12-13: sounds clip).
+        long gaps = 0, limited = 0, saturated = 0, cut = 0;
+        using var audioWatch = new Timer(_ =>
+        {
+            long g = waveOut.Underruns, l = mixer.LimitedBuffers, s = mixer.SaturatedBuffers, c = mixer.CutVoices;
+            if (g != gaps || s != saturated || c != cut || l != limited)
+                Console.WriteLine($"AUDIO last minute: {g - gaps} gap(s) in the output, {l - limited} buffer(s) limited, {s - saturated} at full scale, {c - cut} sound(s) cut off.");
+            (gaps, limited, saturated, cut) = (g, l, s, c);
+        }, null, 60_000, 60_000);
+        using var radarPlayer = new RadarCuePlayer(waveOut, mixer)
         {
             Frame = config.RadarFrame, GainOf = (kind, ray) => liveSound.Current.RadarGain(kind, ray),
         };

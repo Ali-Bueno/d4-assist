@@ -1,3 +1,4 @@
+using D4Data.Readers;
 using D4Assist.Navigation;
 
 namespace D4Assist.Game;
@@ -94,6 +95,67 @@ public sealed record MapPlaceChoice(string Name, int WorldSno, double X, double 
 /// <summary>The map menu's quest list (player request 2026-12-13: how far away each quest is).</summary>
 public static class MapQuestList
 {
+    /// <summary>The places of the quests remembered as in progress (QuestPhaseHistory.All), from the game files: the markers the
+    /// step last read names in world space, when it is shown in this world. The game's map marks only what is loaded around the
+    /// player (live 2026-12-13: 111 markers, none farther than ~300 units, and "Quests: none in this world" with quests a few
+    /// hundred units off), so the far quests come from here. A quest not read for a while may have moved on meanwhile.</summary>
+    /// <param name="lastPhases">Each quest's last phase read.</param>
+    /// <param name="completed">The quests the character has completed, left out; null when unreadable.</param>
+    /// <param name="phases">The objects each phase of a quest names (QuestScriptMarkerReader.PhaseObjects).</param>
+    /// <param name="nameOf">A quest's name as the game shows it; null for one it never names (a step of another quest), left out.</param>
+    public static IReadOnlyList<QuestMapPlace> Remembered(
+        IReadOnlyDictionary<int, uint> lastPhases, IReadOnlySet<int>? completed, Func<int, IReadOnlyList<QuestPhaseObjects>> phases,
+        Func<int, string?> nameOf, int worldSno)
+    {
+        var places = new List<QuestMapPlace>();
+        foreach (var (quest, phase) in lastPhases.OrderBy(q => q.Key))
+        {
+            if (phase == ActiveQuests.StrayPhase || completed?.Contains(quest) == true) continue;
+            if (phases(quest).FirstOrDefault(p => p.PhaseUid == phase) is not { } step || step.Worlds?.Contains(worldSno) != true) continue;
+            if (nameOf(quest) is not { } name) continue;
+            places.AddRange(step.Markers.Select(m =>
+                new QuestMapPlace(quest, name, m.Sno, new System.Numerics.Vector2(m.Position.X, m.Position.Y), Hidden: step.HiddenMarkers?.Contains(m) == true)));
+        }
+        return places;
+    }
+
+    /// <summary>The journal's quests where the map pins them (QuestPinReader): every quest in progress, however far. Whisper
+    /// bounties share the map's table and are left out, as are those with no name. The completed set is not asked: live
+    /// 2026-12-13 it held quests still in the journal (Wayward, Braega's Chronicles and four more, its size going 312, 298,
+    /// 299 within two hours), and the list fell from ten quests to four.</summary>
+    /// <param name="quests">Each quest's name in the game files and as the game shows it.</param>
+    public static IReadOnlyList<QuestMapPlace> Pinned(
+        IReadOnlyList<D4Memory.Ui.QuestPin> pins, IReadOnlyDictionary<int, string> quests) =>
+    [
+        .. pins.Where(p => quests.ContainsKey(p.QuestSno))
+            .Select(p => new QuestMapPlace(p.QuestSno, quests[p.QuestSno], 0, new System.Numerics.Vector2(p.X, p.Y))),
+    ];
+
+    /// <summary>The quest list's places. With pins read they are the journal: only pinned quests are listed, from what the map
+    /// marks near the player when it marks them (the step as it is now), else from the pin. Live 2026-12-13: two quests the
+    /// player had done ("A Plea For Aid", "What Ails Thee", not in the completed set) were still marked near their NPCs and
+    /// had no pin. Without pins (a dungeon, an unreadable heap): what is marked, then what is remembered.</summary>
+    public static IReadOnlyList<QuestMapPlace> Journal(
+        IReadOnlyList<QuestMapPlace> marked, IReadOnlyList<QuestMapPlace> pinned, IReadOnlyList<QuestMapPlace> remembered)
+    {
+        if (pinned.Count == 0) return Merge(marked, remembered);
+        var journal = pinned.Select(p => p.QuestSno).ToHashSet();
+        return Merge([.. marked.Where(p => journal.Contains(p.QuestSno))], pinned);
+    }
+
+    /// <summary>The quest places from each source in turn, a quest only from the first source that has it: what the map marks near
+    /// the player is the step as it is now, then the map's own pins, then what is remembered.</summary>
+    public static IReadOnlyList<QuestMapPlace> Merge(params IReadOnlyList<QuestMapPlace>[] sources)
+    {
+        var places = new List<QuestMapPlace>();
+        foreach (var source in sources)
+        {
+            var had = places.Select(p => p.QuestSno).ToHashSet();
+            places.AddRange(source.Where(p => !had.Contains(p.QuestSno)));
+        }
+        return places;
+    }
+
     /// <summary>The places the map marks for the quests in progress, as places of a list: a quest's places the game shows, or its
     /// hidden ones when it shows none. The list keeps the nearest of each quest (MapPlaceList.NearestPerName).</summary>
     public static IReadOnlyList<MapPlace> Places(IReadOnlyList<QuestMapPlace> places, int worldSno) =>

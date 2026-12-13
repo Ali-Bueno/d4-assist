@@ -178,9 +178,12 @@ cursor on the entry and zooms the map out if needed. An entry too far for the ma
 nearest to it: travel there and choose the entry again. A dungeon, cellar or stronghold chosen with Enter is also where D-pad left
 leads first, from up to 1500 meters away, until you reach it.
 
-**Quest list.** In the map menu, Quests lists the quests you have in progress that the map marks in this world, nearest
-first, each with the distance and direction to its nearest place: so you know which quest is the shorter way before you
-set out. Enter puts the cursor on the quest's place, and D-pad left then leads there first.
+**Quest list.** In the map menu, Quests lists the quests of your journal, nearest first, each with the distance and
+direction to its nearest place: so you know which quest is the shorter way before you set out. Enter puts the cursor on
+the quest's place, and D-pad left then leads there first. In the open world the list comes from the pins the map itself
+keeps for the journal's quests, however far away they are; reading them takes a few seconds. A quest you have just
+handed in may stay in the list for a while. Inside a dungeon or a town of its own the list holds the quests the map marks
+near you, and the ones the program saw a step of earlier.
 
 **Waypoints not activated.** In the map menu, this lists the waypoints of this world you haven't activated yet, nearest
 first, with their region. Enter works as in the other lists: if the waypoint is too far for the map, the cursor goes to

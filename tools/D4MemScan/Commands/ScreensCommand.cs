@@ -51,8 +51,20 @@ internal static class ScreensCommand
 
         Console.WriteLine($"Watching for {seconds}s, every {intervalMs}ms.");
         var watch = Stopwatch.StartNew();
+        var (mapOffsets, mapModule) = Offsets.DiscoverAny(process, exePath);
+        D4Memory.Ui.MapView? lastView = null;
+        Console.WriteLine(mapOffsets is null ? "Map view: game object not found." : "Map view watched too.");
         while (watch.Elapsed.TotalSeconds < seconds)
         {
+            if (mapOffsets is not null)
+            {
+                var view = D4Memory.Ui.MapViewReader.Read(process, mapModule.Base, mapOffsets.GameObjectPointerRva, mapOffsets.GameFields);
+                if (view is { } v && (lastView is not { } l || Math.Abs(v.CenterX - l.CenterX) + Math.Abs(v.CenterY - l.CenterY) + Math.Abs(v.Zoom - l.Zoom) > 0.5f))
+                {
+                    Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} [{watch.Elapsed.TotalSeconds,6:F1}s] map     center ({v.CenterX:F1},{v.CenterY:F1}) zoom {v.Zoom:F1}");
+                    lastView = v;
+                }
+            }
             foreach (var (name, record) in records)
             {
                 bool? open = ScreenRegistryReader.TryReadOpen(process, record, module);

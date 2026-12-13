@@ -584,7 +584,11 @@ a dungeon's markers after the player leaves it.
 - **Shift+F1** (keyboard, world map only) — the map menu (user request 2026-11-06): "Kartenmenü. Wegpunkte, 1 von 3." with
   two lists added on a player request of 2026-12-13 (not live-tested): Quests (`MapQuestList`, the places `Program.QuestMapPlaces`
   finds among the map's markers, the same D-pad left leads to, one entry per quest at its nearest place:
-  `MapPlaceList.NearestPerName`) and Waypoints not activated (`Program.NotActivatedWaypoints`, offered while the activated
+  `MapPlaceList.NearestPerName`; the map marks only what is loaded around the player, ~300 units live 2026-12-13, so in the
+  open world the list is the journal's quests from the map's own pins, `QuestPinReader` over the heap, 4 to 6 s a read,
+  `MapQuestList.Pinned` and `Journal`; where no pin reads, every other quest of `QuestPhaseHistory` not completed adds the
+  world-space markers of its last phase read, `MapQuestList.Remembered`; each opening logs `MAPLIST quests …`;
+  research/quest-journal-notes.md) and Waypoints not activated (`Program.NotActivatedWaypoints`, offered while the activated
   list reads); then
   Wegpunkte, Dungeons, Keller and Stützpunkte (`MapPlaceList`, `Program.MapPlaceLists`; strongholds = `StrongholdCatalog`, the 21
   `zone_progress` `arCamps` quests at their `vecStartLocation`, freed or not, region of the nearest waypoint); Enter opens a list, Escape in a list goes back to

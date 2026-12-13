@@ -689,7 +689,34 @@ internal static class Program
                 placeLists:
                 [
                     // How far each quest in progress is (player request 2026-12-13): the places the map marks for them in this world.
-                    new(MapListKind.Quests, () => MapQuestList.Places(QuestPlacesOf(mapMarks), session.CurrentWorldSno), NearestPerName: true),
+                    new(MapListKind.Quests, () =>
+                    {
+                        int world = session.CurrentWorldSno;
+                        var marked = QuestPlacesOf(mapMarks);
+                        IReadOnlySet<int>? completed = null;
+                        session.Query(r => completed = r.ReadCompletedQuests()); // read before taking the data lock
+                        string locale = SpeechLanguages.GameLocale(language.Current);
+                        IReadOnlyList<QuestMapPlace> remembered;
+                        lock (cascGate)
+                            remembered = MapQuestList.Remembered(questHistory.All(), completed, questScripts.PhaseObjects,
+                                quest => store.Name(quest) is { } core ? store.Text(locale, "Quest_" + core, "Name") : null, world);
+                        // The map's own pins hold every quest of the journal, in the open world's coordinates.
+                        IReadOnlyList<QuestMapPlace> pinned = [];
+                        if (session.CurrentWorldKind == WorldKind.Overworld)
+                        {
+                            IReadOnlyDictionary<int, string> named;
+                            lock (cascGate) named = NamedQuests(store, schema, locale);
+                            IReadOnlyList<D4Memory.Ui.QuestPin>? pins = null;
+                            session.Query(r => pins = r.ReadQuestPins(named.Keys.ToHashSet()));
+                            pinned = MapQuestList.Pinned(pins ?? [], named);
+                        }
+                        var places = MapQuestList.Journal(marked, pinned, remembered);
+                        // Always logged: a key press is rare, and an empty list needs its reason.
+                        Console.WriteLine($"MAPLIST quests in world {world}: {marked.Count} place(s) the map marks, {pinned.Count} pinned, {remembered.Count} remembered " +
+                            $"({(completed is null ? "completed quests unreadable" : $"{completed.Count} completed")}): " +
+                            string.Join("; ", places.Select(p => $"{p.QuestName} [{p.QuestSno}] ({p.Position.X:F0},{p.Position.Y:F0}){(p.Hidden ? " hidden" : "")}")));
+                        return MapQuestList.Places(places, world);
+                    }, NearestPerName: true),
                     NotActivatedWaypoints(allWaypoints, waypointCatalog, readActivatedWaypoints, language, cascGate),
                     .. MapPlaceLists(entranceCatalog, new StrongholdCatalog(store, schema), waypointCatalog, zones, store,
                         language, cascGate, () =>
@@ -1156,6 +1183,23 @@ internal static class Program
             new(MapListKind.Strongholds, Strongholds),
             new(MapListKind.Lairs, () => Of(EntranceKind.BossLair), () => worldTier() >= WorldTierCondition.FirstTorment),
         ];
+    }
+
+    private static readonly Dictionary<string, IReadOnlyDictionary<int, string>> NamedQuestsByLocale = [];
+
+    /// <summary>Every quest the game names, with its name in <paramref name="locale"/>; whisper bounties left out (their pins are
+    /// the events list's).</summary>
+    internal static IReadOnlyDictionary<int, string> NamedQuests(SnoStore store, TypeSchema schema, string locale)
+    {
+        lock (NamedQuestsByLocale)
+        {
+            if (NamedQuestsByLocale.TryGetValue(locale, out var known)) return known;
+            var named = new Dictionary<int, string>();
+            foreach (var (id, core) in store.AllEntries(schema.SnoGroup("QuestDefinition")))
+                if (!core.StartsWith("Bounty", StringComparison.OrdinalIgnoreCase) && store.Text(locale, "Quest_" + core, "Name") is { Length: > 0 } name)
+                    named[id] = name;
+            return NamedQuestsByLocale[locale] = named;
+        }
     }
 
     // The map menu's list of the waypoints the player's saved data doesn't list as activated (player request 2026-12-13), each

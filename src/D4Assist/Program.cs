@@ -728,7 +728,7 @@ internal static class Program
                             $"({(completed is null ? "completed quests unreadable" : $"{completed.Count} completed")}): " +
                             string.Join("; ", places.Select(p => $"{p.QuestName} [{p.QuestSno}] ({p.Position.X:F0},{p.Position.Y:F0}){(p.Hidden ? " hidden" : "")}")));
                         return MapQuestList.Places(places, world);
-                    }, NearestPerName: true),
+                    }, NearestPerName: true, Slow: true),
                     NotActivatedWaypoints(allWaypoints, waypointCatalog, readActivatedWaypoints, language, cascGate),
                     .. MapPlaceLists(entranceCatalog, new StrongholdCatalog(store, schema), waypointCatalog, zones, store,
                         language, cascGate, () =>

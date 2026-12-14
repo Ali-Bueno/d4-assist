@@ -87,7 +87,10 @@ public sealed record MapPlace(string Name, string? Region, int WorldSno, double 
 /// filters read the game anew), and whether the menu offers it now (null: always).</summary>
 /// <param name="NearestPerName">Of several places of one name the list keeps the nearest alone (a quest marks a step with
 /// several places: the list says how far each quest is).</param>
-public sealed record MapPlaceList(MapListKind Kind, Func<IReadOnlyList<MapPlace>> Places, Func<bool>? Shown = null, bool NearestPerName = false);
+/// <param name="Slow">Its places take seconds to read (the quest pins' heap scan, 4-6 s): they are read off the keys' thread and
+/// outside the map menu's lock, after a word that they are being read.</param>
+public sealed record MapPlaceList(MapListKind Kind, Func<IReadOnlyList<MapPlace>> Places, Func<bool>? Shown = null, bool NearestPerName = false,
+    bool Slow = false);
 
 /// <summary>A place chosen with Enter in a map menu list (not the waypoints): D-pad left leads to it (user request 2026-11-06).</summary>
 public sealed record MapPlaceChoice(string Name, int WorldSno, double X, double Y);

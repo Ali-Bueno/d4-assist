@@ -995,6 +995,71 @@ public class WaypointListBridgeTests
         Assert.StartsWith("Waypoints not activated by distance: 1. Zarbinzet, Hawezar, ", speech.Last);
     }
 
+    // The quest pins' heap scan takes 4-6 s (PR #17): a slow list says it is reading, and is read off the keys' thread and outside
+    // the bridge's lock, so the session's poll threads (player, menus, world) are never held up by it.
+    [Fact]
+    public void A_slow_list_says_it_is_reading_and_is_read_outside_the_lock()
+    {
+        WaypointListBridge? bridge = null;
+        bool pollThreadWaited = false;
+        IReadOnlyList<MapPlace> Places()
+        {
+            // Another thread, as the session's player poll: it would wait out the whole read if the lock were held.
+            pollThreadWaited = !Task.Run(() => bridge!.OnPlayerMoved(new PlayerState(681.64f, -410.26f, 0, 0))).Wait(TimeSpan.FromSeconds(5));
+            return [new MapPlace("Wounded Souls", null, OpenWorld, 681.64f, -310.26f)];
+        }
+        Action? pending = null;
+        IReadOnlyList<MapPlaceList> lists = [new(MapListKind.Quests, Places, NearestPerName: true, Slow: true)];
+        (bridge, var keys, var speech, _) = Create([GeaKul], placeLists: lists, background: work => pending = work);
+
+        keys.Open();
+        keys.Down();
+        keys.Enter();
+        Assert.Equal("Quests: reading, a few seconds.", speech.Last);
+        Assert.NotNull(pending);
+
+        pending!();
+        Assert.False(pollThreadWaited);
+        Assert.StartsWith("Quests by distance: 1. Wounded Souls, 100 meters, ", speech.Last);
+    }
+
+    [Fact]
+    public void A_slow_lists_places_are_dropped_when_a_key_was_pressed_meanwhile()
+    {
+        var pending = new List<Action>();
+        IReadOnlyList<MapPlaceList> lists =
+            [new(MapListKind.Quests, () => [new MapPlace("Wounded Souls", null, OpenWorld, 0, 0)], Slow: true)];
+        var (_, keys, speech, _) = Create([GeaKul], placeLists: lists, background: pending.Add);
+
+        keys.Open();
+        keys.Down();
+        keys.Enter();
+        keys.Up();
+        pending.Single()();
+
+        Assert.Equal("Waypoints, 1 of 2.", speech.Last);
+    }
+
+    [Fact]
+    public void Enter_again_while_a_slow_list_reads_waits_for_the_same_read()
+    {
+        var pending = new List<Action>();
+        int reads = 0;
+        IReadOnlyList<MapPlaceList> lists =
+            [new(MapListKind.Quests, () => { reads++; return [new MapPlace("Wounded Souls", null, OpenWorld, 0, 0)]; }, Slow: true)];
+        var (_, keys, speech, _) = Create([GeaKul], placeLists: lists, background: pending.Add);
+
+        keys.Open();
+        keys.Down();
+        keys.Enter();
+        keys.Enter();
+        Assert.Equal("Quests: reading, a few seconds.", speech.Last);
+        pending.Single()();
+
+        Assert.Equal(1, reads);
+        Assert.StartsWith("Quests by distance: 1. Wounded Souls, ", speech.Last);
+    }
+
     [Fact]
     public void Every_language_names_every_list_of_the_map_menu()
     {
@@ -1008,7 +1073,7 @@ public class WaypointListBridgeTests
         Func<MarkedActor, HelltidePlace?>? helltidePlace = null, IReadOnlyList<HelltideRegion>? helltides = null,
         Func<MapView?>? readView = null, IReadOnlyList<(string Name, double X, double Y)>? bounties = null,
         Func<MarkedActor, HelltidePlace?>? goblinPlace = null, Func<IReadOnlyList<WhisperEvent>?>? readWhispers = null, Func<bool>? eventsReading = null,
-        IReadOnlyList<MapPlaceList>? placeLists = null, Action<MapPlaceChoice>? placeChosen = null)
+        IReadOnlyList<MapPlaceList>? placeLists = null, Action<MapPlaceChoice>? placeChosen = null, Action<Action>? background = null)
     {
         var keys = new FakeKeys();
         var speech = new FakeSpeech();
@@ -1018,7 +1083,7 @@ public class WaypointListBridgeTests
             new LanguageSetting(SpeechLanguage.English), DirectionStyle.Screen, keys, mouse, foreground ?? (() => true), regionOf: regionOf,
             helltidePlace: helltidePlace, readHelltides: () => helltides, regionName: r => r.ToString(), now: () => Evening, wait: _ => { },
             bountiesOf: _ => bounties ?? [], goblinPlace: goblinPlace, readWhispers: readWhispers, eventsReading: eventsReading,
-            placeLists: placeLists, placeChosen: placeChosen);
+            placeLists: placeLists, placeChosen: placeChosen, background: background);
         bridge.Start();
         bridge.OnPlayerMoved(new PlayerState(681.64f, -410.26f, 0, 0));
         bridge.OnMenus([MenuScreens.MainMenu, MenuScreens.Map]);

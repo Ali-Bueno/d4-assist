@@ -589,7 +589,9 @@ a dungeon's markers after the player leaves it.
   two lists added on a player request of 2026-12-13 (not live-tested): Quests (`MapQuestList`, the places `Program.QuestMapPlaces`
   finds among the map's markers, the same D-pad left leads to, one entry per quest at its nearest place:
   `MapPlaceList.NearestPerName`; the map marks only what is loaded around the player, ~300 units live 2026-12-13, so in the
-  open world the list is the journal's quests from the map's own pins, `QuestPinReader` over the heap, 4 to 6 s a read,
+  open world the list is the journal's quests from the map's own pins, `QuestPinReader` over the heap, 4 to 6 s a read
+  (`MapPlaceList.Slow`: the bridge says `ReadingFormat` and reads on the thread pool outside its lock; a key press, the map closing or a
+  world change meanwhile drops the answer; Enter again joins the read under way),
   `MapQuestList.Pinned` and `Journal`; where no pin reads, every other quest of `QuestPhaseHistory` not completed adds the
   world-space markers of its last phase read, `MapQuestList.Remembered`; each opening logs `MAPLIST quests …`;
   research/quest-journal-notes.md) and Waypoints not activated (`Program.NotActivatedWaypoints`, offered while the activated

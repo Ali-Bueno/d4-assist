@@ -247,8 +247,9 @@ nearest first, each with the distance and direction to its nearest place: so
 you know which quest is the shorter way. Enter puts the cursor on the quest's
 place, and D-pad left then leads there first. In the open world the list
 comes from the pins the map keeps for the journal's quests, however far away
-they are; reading them takes a few seconds. A quest you have just handed in
-may stay in the list for a while.
+they are; reading them takes a few seconds, and the program says "Quests:
+reading, a few seconds" meanwhile. A quest you have just handed in may stay
+in the list for a while.
 Waypoints not activated. In the map menu, this lists the waypoints of this
 world you haven't activated yet, nearest first, with their region. Waypoints
 of an expansion you don't own are listed too.

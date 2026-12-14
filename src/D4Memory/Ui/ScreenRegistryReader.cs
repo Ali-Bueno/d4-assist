@@ -42,6 +42,11 @@ public static class MenuScreens
     /// <summary>Assigning a skill to a button, a submenu of the skills panel that closes the panel (live 2026-09-30, pad).</summary>
     public const string SkillAssignment = "screen_ActionBar_Left";
 
+    /// <summary>The skills panel's wide view, where a skill is put on a button: the right stick on the skills panel closes
+    /// <see cref="CharacterPanel"/> and <c>screen_Abilities_Default</c> and opens this one alone (live 2026-12-13, pad, a
+    /// player's report: D-pad left there, moving between the buttons, started the quest guide; 20 presses got through in 34 s).</summary>
+    public const string SkillsExpanded = "screen_Abilities_Expanded";
+
     /// <summary>An NPC's interaction options (talk, trade…), open while the player picks one (live 2026-09-30).</summary>
     public const string NpcInteraction = "screen_InteractPopup";
 
@@ -64,6 +69,9 @@ public static class MenuScreens
         "screen_SocialWheel_Customization_Default", "screen_SpiritbornMechanic_Default", "screen_Summon_Boss_default",
         "screen_Trading_Default", "screen_Trading_Local_Default", "screen_WarlockMechanic_Default",
         "screen_WarPlanActivities_Default", "screen_WarPlans", "screen_WeaponExpertise_Default",
+        // Every other "_Expanded" screen of the registry (329 names, 2026-12-13): the profile's wide views, as the skills panel's.
+        "screen_PlayerProfile2_Expanded", "screen_PlayerProfile_Abilities_Expanded", "screen_PlayerProfile_Accomplishments_Expanded",
+        "screen_PlayerProfile_Clan_Expanded", "screen_PlayerProfile_Overview_Expanded",
     ];
 
     // Full screens the player opens on purpose, not yet opened live either. Left out: screens seen open during normal play
@@ -87,7 +95,7 @@ public static class MenuScreens
     ];
 
     public static readonly IReadOnlyList<string> Watched =
-        [CharacterPanel, MainMenu, Map, Sign, Mailbox, Vendor, Crafting, Stash, SkillAssignment, NpcInteraction, .. OtherPanels, .. OtherMenus];
+        [CharacterPanel, MainMenu, Map, Sign, Mailbox, Vendor, Crafting, Stash, SkillAssignment, SkillsExpanded, NpcInteraction, .. OtherPanels, .. OtherMenus];
 }
 
 /// <summary>Finds the heap screen registry by scan and reads each screen's open flag (research/client-memory.md §5).</summary>

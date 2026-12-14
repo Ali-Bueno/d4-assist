@@ -433,6 +433,7 @@ filled slots (conversation SNOs or 0) followed by at least two free ones sharing
 | `screen_crafting_default` | artisans: blacksmith and occultist live (the name is generic) |
 | `screen_Stash_default` | stash |
 | `screen_ActionBar_Left` | assigning a skill to a button (pad); the skills panel closes while it is open |
+| `screen_Abilities_Expanded` | the skills panel's wide view (right stick on the skills panel, pad), where a skill is put on a button; `screen_MenuPanel_Default` and `screen_Abilities_Default` close while it is open (live 2026-12-13, build 3.3.x on Steam; watched since then, with the five `screen_PlayerProfile*_Expanded` screens, not seen open) |
 | `screen_InteractPopup` | an NPC's interaction menu (live 2026-09-30, build 3.2.2: Neyrelle, one option; the conversation-options search found no dialogue menu while it was open) |
 
 Each of these 8 was seen opening and closing live 2026-09-30 with a watcher that logged every registered screen's open

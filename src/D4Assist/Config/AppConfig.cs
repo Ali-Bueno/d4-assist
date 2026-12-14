@@ -46,6 +46,10 @@ public sealed class AppConfig
     /// <summary>Barrier walls a dungeon raises until its objective is done block the radar and the guide's routes while they stand.</summary>
     public bool LiveBarriersEnabled { get; set; } = true;
 
+    /// <summary>Queue 100 ms of sound instead of 60: no gaps when the computer is busy, every sound 40 ms later (player request
+    /// 2026-12-13, who heard the gaps and prefers the delay). Applies on restart.</summary>
+    public bool SmoothSoundEnabled { get; set; } = true;
+
     /// <summary>The guide's routes walk around breakable props (desks, barrels) where they can, and the radar reads them as walls, until the game breaks them.</summary>
     public bool BreakablePropsAvoided { get; set; } = true;
 

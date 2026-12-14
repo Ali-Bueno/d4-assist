@@ -94,6 +94,7 @@ public sealed partial record SettingsStrings
         InterruptOnContextChange = "Przerywaj mowę przy wchodzeniu do lochu lub wychodzeniu z niego",
         RadarClosedDoors = "Zamknięte drzwi na radarze",
         LiveBarriers = "Bariery lochów na radarze i w przewodniku",
+        SmoothSound = "Płynniejszy dźwięk (dźwięki zaczynają się 40 ms później)",
         WaypointList = "Lista punktów podróży na mapie (Shift+F1)",
         WalletKey = "Żar i zgubne serca pod F2",
         ExplorationGuide = "Przewodnik po eksploracji (lewy przycisk krzyżaka włącza go i wyłącza)",

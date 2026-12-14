@@ -150,10 +150,13 @@ says so and finds another way, and remembers that spot for 60 days.
 
 Ctrl+Alt+Shift+C opens the settings from anywhere (also from the tray icon). Ctrl+Alt+Shift+Q exits the app at once. You can turn off any sound, change its
 volume, and change how fast the repeating ones repeat, by group or one by one. The master volume starts at 50%. The
-General tab has the Diablo IV folder and a Browse button to choose another one.
+General tab has the Diablo IV folder and a Browse button to choose another one. "Smoother sound" there, on by default,
+keeps more sound ready so it doesn't crackle or drop out when the computer is busy; every sound then starts 40 milliseconds
+later, and you can turn it off if you'd rather have them sooner.
 
 Ctrl+Alt+Shift plus a number from 1 to 8 plays each sound with its name, so you can learn them: exit, open floor, wall,
-door, unexplored exit, quest sound, guide ping and arrival.
+door, unexplored exit, quest sound, guide ping and arrival. For every other sound, Ctrl+Alt+Shift+9 steps forward through
+all of them and Ctrl+Alt+Shift+0 steps back: each press says the sound's group and name, then plays it.
 
 Ctrl+Alt+Shift+X says your level and how much experience is left to the next one; at the level cap, your paragon level
 and what is left to the next.

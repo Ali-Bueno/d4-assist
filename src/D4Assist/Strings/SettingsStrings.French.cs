@@ -94,6 +94,7 @@ public sealed partial record SettingsStrings
         InterruptOnContextChange = "Interrompre la voix en entrant dans un donjon ou en en sortant",
         RadarClosedDoors = "Portes fermées dans le radar",
         LiveBarriers = "Barrières des donjons dans le radar et le guide",
+        SmoothSound = "Son plus fluide (les sons commencent 40 ms plus tard)",
         WaypointList = "Liste des points de passage sur la carte (Maj+F1)",
         WalletKey = "Braises et cœurs funestes sur F2",
         ExplorationGuide = "Guide d'exploration (la croix directionnelle gauche l'active et le désactive)",

@@ -15,6 +15,16 @@ public class MenuScreenTrackerTests
     private const long LiveRecordAddress = RecordAddress + 0x200;
     private static readonly ModuleRange Module = new(0x7FF700000000, 0x4000000);
 
+    // A player's report, 2026-12-13: the right stick on the skills panel opens its wide view alone, and D-pad left there, moving
+    // between the buttons, started the quest guide. A watched screen is a menu to the D-pad's gate and to the cue pause.
+    [Fact]
+    public void The_skills_wide_view_and_the_other_expanded_screens_are_watched()
+    {
+        Assert.Contains("screen_Abilities_Expanded", MenuScreens.Watched);
+        Assert.Equal(6, MenuScreens.Watched.Count(name => name.EndsWith("_Expanded", StringComparison.Ordinal)));
+        Assert.Equal(MenuScreens.Watched.Count, MenuScreens.Watched.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    }
+
     [Fact]
     public void ScansOnceInTheBackground_ThenReadsTheFlagEachPoll()
     {

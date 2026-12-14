@@ -912,6 +912,71 @@ public class WaypointListBridgeTests
         Assert.Equal([new MapPlace("Shown", null, OpenWorld, 0, 0), new MapPlace("Only hidden", null, OpenWorld, 9, 9)], places);
     }
 
+    // Live 2026-12-13: the map marked nothing farther than ~300 units, and the list said "Quests: none in this world".
+    [Fact]
+    public void Remembered_quests_give_their_steps_places_from_the_game_files()
+    {
+        var brenna = new PlacedMarker(1, 100, new Vector3(-1780, -360, 0));
+        var onTheWay = new PlacedMarker(2, 101, new Vector3(-1700, -300, 0));
+        var cellar = new PlacedMarker(3, 102, new Vector3(4, -8, 0));
+        IReadOnlyList<QuestPhaseObjects> Phases(int quest) => quest switch
+        {
+            1 =>
+            [
+                new(3, [new PlacedMarker(9, 99, new Vector3(1, 1, 0))], new HashSet<int>(), [], Worlds: new HashSet<int> { OpenWorld }),
+                new(27, [brenna, onTheWay], new HashSet<int>(), [], Worlds: new HashSet<int> { OpenWorld }, HiddenMarkers: new HashSet<PlacedMarker> { onTheWay }),
+            ],
+            2 => [new(69, [cellar], new HashSet<int>(), [], Worlds: new HashSet<int> { OtherWorld })],
+            3 => [new(5, [cellar], new HashSet<int>(), [])], // shown in no world: its markers could be any world's
+            _ => [new(8, [brenna], new HashSet<int>(), [], Worlds: new HashSet<int> { OpenWorld })],
+        };
+        var last = new Dictionary<int, uint> { [1] = 27, [2] = 69, [3] = 5, [4] = 8, [5] = 8, [6] = ActiveQuests.StrayPhase, [7] = 999 };
+
+        var places = MapQuestList.Remembered(last, new HashSet<int> { 4 }, Phases, quest => quest == 5 ? null : $"Quest {quest}", OpenWorld);
+
+        // Quest 2's step is in another world, 3's in none, 4 is completed, 5 has no name, 6 a stray phase, 7 a phase the files lack.
+        Assert.Equal(
+            [new QuestMapPlace(1, "Quest 1", 100, new Vector2(-1780, -360)), new QuestMapPlace(1, "Quest 1", 101, new Vector2(-1700, -300), Hidden: true)],
+            places);
+    }
+
+    [Fact]
+    public void A_quest_the_map_marks_keeps_its_marked_places_alone()
+    {
+        IReadOnlyList<QuestMapPlace> marked = [new(1, "Near", 10, new Vector2(0, 0))];
+        IReadOnlyList<QuestMapPlace> remembered = [new(1, "Near", 11, new Vector2(500, 500)), new(2, "Far", 12, new Vector2(900, 900))];
+
+        Assert.Equal([marked[0], remembered[1]], MapQuestList.Merge(marked, remembered));
+    }
+
+    // Live 2026-12-13: the map pins every quest of the journal, however far; a quest with no name is not a journal quest.
+    [Fact]
+    public void The_maps_pins_give_the_journals_quests_between_what_is_marked_and_what_is_remembered()
+    {
+        var named = new Dictionary<int, string> { [1] = "Near", [2] = "Far", [3] = "Done" };
+        IReadOnlyList<D4Memory.Ui.QuestPin> pins = [new(1, 5, 5), new(2, 800, 800), new(3, 7, 7), new(4, 9, 9)];
+        IReadOnlyList<QuestMapPlace> marked = [new(1, "Near", 10, new Vector2(0, 0))];
+        IReadOnlyList<QuestMapPlace> remembered = [new(2, "Far", 12, new Vector2(900, 900)), new(5, "Old", 13, new Vector2(1, 1))];
+
+        var pinned = MapQuestList.Pinned(pins, named);
+        var places = MapQuestList.Merge(marked, pinned, remembered);
+
+        Assert.Equal([1, 2, 3], pinned.Select(p => p.QuestSno));
+        Assert.Equal([(1, new Vector2(0, 0)), (2, new Vector2(800, 800)), (3, new Vector2(7, 7)), (5, new Vector2(1, 1))], places.Select(p => (p.QuestSno, p.Position)));
+    }
+
+    // Live 2026-12-13: two quests done were still marked near the player and read in the list; the pins are the journal.
+    [Fact]
+    public void With_pins_only_the_journals_quests_are_listed()
+    {
+        IReadOnlyList<QuestMapPlace> marked = [new(1, "Near", 10, new Vector2(0, 0)), new(9, "Done long ago", 11, new Vector2(3, 3))];
+        IReadOnlyList<QuestMapPlace> pinned = [new(1, "Near", 0, new Vector2(5, 5)), new(2, "Far", 0, new Vector2(800, 800))];
+        IReadOnlyList<QuestMapPlace> remembered = [new(5, "Old", 13, new Vector2(1, 1))];
+
+        Assert.Equal([marked[0], pinned[1]], MapQuestList.Journal(marked, pinned, remembered));
+        Assert.Equal([marked[0], marked[1], remembered[0]], MapQuestList.Journal(marked, [], remembered));
+    }
+
     // The waypoints not activated yet (player request 2026-12-13) are a list like the dungeons'.
     [Fact]
     public void A_list_of_waypoints_not_activated_reads_like_any_place_list()
@@ -930,6 +995,71 @@ public class WaypointListBridgeTests
         Assert.StartsWith("Waypoints not activated by distance: 1. Zarbinzet, Hawezar, ", speech.Last);
     }
 
+    // The quest pins' heap scan takes 4-6 s (PR #17): a slow list says it is reading, and is read off the keys' thread and outside
+    // the bridge's lock, so the session's poll threads (player, menus, world) are never held up by it.
+    [Fact]
+    public void A_slow_list_says_it_is_reading_and_is_read_outside_the_lock()
+    {
+        WaypointListBridge? bridge = null;
+        bool pollThreadWaited = false;
+        IReadOnlyList<MapPlace> Places()
+        {
+            // Another thread, as the session's player poll: it would wait out the whole read if the lock were held.
+            pollThreadWaited = !Task.Run(() => bridge!.OnPlayerMoved(new PlayerState(681.64f, -410.26f, 0, 0))).Wait(TimeSpan.FromSeconds(5));
+            return [new MapPlace("Wounded Souls", null, OpenWorld, 681.64f, -310.26f)];
+        }
+        Action? pending = null;
+        IReadOnlyList<MapPlaceList> lists = [new(MapListKind.Quests, Places, NearestPerName: true, Slow: true)];
+        (bridge, var keys, var speech, _) = Create([GeaKul], placeLists: lists, background: work => pending = work);
+
+        keys.Open();
+        keys.Down();
+        keys.Enter();
+        Assert.Equal("Quests: reading, a few seconds.", speech.Last);
+        Assert.NotNull(pending);
+
+        pending!();
+        Assert.False(pollThreadWaited);
+        Assert.StartsWith("Quests by distance: 1. Wounded Souls, 100 meters, ", speech.Last);
+    }
+
+    [Fact]
+    public void A_slow_lists_places_are_dropped_when_a_key_was_pressed_meanwhile()
+    {
+        var pending = new List<Action>();
+        IReadOnlyList<MapPlaceList> lists =
+            [new(MapListKind.Quests, () => [new MapPlace("Wounded Souls", null, OpenWorld, 0, 0)], Slow: true)];
+        var (_, keys, speech, _) = Create([GeaKul], placeLists: lists, background: pending.Add);
+
+        keys.Open();
+        keys.Down();
+        keys.Enter();
+        keys.Up();
+        pending.Single()();
+
+        Assert.Equal("Waypoints, 1 of 2.", speech.Last);
+    }
+
+    [Fact]
+    public void Enter_again_while_a_slow_list_reads_waits_for_the_same_read()
+    {
+        var pending = new List<Action>();
+        int reads = 0;
+        IReadOnlyList<MapPlaceList> lists =
+            [new(MapListKind.Quests, () => { reads++; return [new MapPlace("Wounded Souls", null, OpenWorld, 0, 0)]; }, Slow: true)];
+        var (_, keys, speech, _) = Create([GeaKul], placeLists: lists, background: pending.Add);
+
+        keys.Open();
+        keys.Down();
+        keys.Enter();
+        keys.Enter();
+        Assert.Equal("Quests: reading, a few seconds.", speech.Last);
+        pending.Single()();
+
+        Assert.Equal(1, reads);
+        Assert.StartsWith("Quests by distance: 1. Wounded Souls, ", speech.Last);
+    }
+
     [Fact]
     public void Every_language_names_every_list_of_the_map_menu()
     {
@@ -943,7 +1073,7 @@ public class WaypointListBridgeTests
         Func<MarkedActor, HelltidePlace?>? helltidePlace = null, IReadOnlyList<HelltideRegion>? helltides = null,
         Func<MapView?>? readView = null, IReadOnlyList<(string Name, double X, double Y)>? bounties = null,
         Func<MarkedActor, HelltidePlace?>? goblinPlace = null, Func<IReadOnlyList<WhisperEvent>?>? readWhispers = null, Func<bool>? eventsReading = null,
-        IReadOnlyList<MapPlaceList>? placeLists = null, Action<MapPlaceChoice>? placeChosen = null)
+        IReadOnlyList<MapPlaceList>? placeLists = null, Action<MapPlaceChoice>? placeChosen = null, Action<Action>? background = null)
     {
         var keys = new FakeKeys();
         var speech = new FakeSpeech();
@@ -953,7 +1083,7 @@ public class WaypointListBridgeTests
             new LanguageSetting(SpeechLanguage.English), DirectionStyle.Screen, keys, mouse, foreground ?? (() => true), regionOf: regionOf,
             helltidePlace: helltidePlace, readHelltides: () => helltides, regionName: r => r.ToString(), now: () => Evening, wait: _ => { },
             bountiesOf: _ => bounties ?? [], goblinPlace: goblinPlace, readWhispers: readWhispers, eventsReading: eventsReading,
-            placeLists: placeLists, placeChosen: placeChosen);
+            placeLists: placeLists, placeChosen: placeChosen, background: background);
         bridge.Start();
         bridge.OnPlayerMoved(new PlayerState(681.64f, -410.26f, 0, 0));
         bridge.OnMenus([MenuScreens.MainMenu, MenuScreens.Map]);

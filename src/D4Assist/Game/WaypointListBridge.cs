@@ -55,6 +55,7 @@ namespace D4Assist.Game;
 /// <param name="eventsReading">True while the map's first read since it opened still runs (MapBountyWatch.Reading): no event listed yet is no answer.</param>
 /// <param name="placeChosen">Told the entry Enter chose in a map menu list other than the waypoints, or a helltide object or whisper,
 /// whether or not the cursor can reach it: D-pad left then leads there (QuestPathBridge.Choose, user request 2026-11-06, issue #5).</param>
+/// <param name="background">Runs a slow list's read (MapPlaceList.Slow) off the keys' thread; null for the thread pool.</param>
 public sealed class WaypointListBridge(
     IReadOnlyList<Waypoint> waypoints, Func<Waypoint, string> nameOf, Func<IReadOnlySet<int>, IReadOnlyList<int>?> readActivated,
     Func<MapView?> readMapView, Func<int> currentWorld, ISpeechSink speech, LanguageSetting language, DirectionStyle directionStyle, IMapListKeys keys,
@@ -63,7 +64,7 @@ public sealed class WaypointListBridge(
     Func<HelltideRegion, string>? regionName = null, Func<DateTime>? now = null, Action<int>? wait = null, bool helltideEndsEarly = false,
     Func<HelltideRegion, IReadOnlyList<(string Name, double X, double Y)>>? bountiesOf = null,
     Func<MarkedActor, HelltidePlace?>? goblinPlace = null, Func<IReadOnlyList<WhisperEvent>?>? readWhispers = null, Func<bool>? eventsReading = null,
-    IReadOnlyList<MapPlaceList>? placeLists = null, Action<MapPlaceChoice>? placeChosen = null)
+    IReadOnlyList<MapPlaceList>? placeLists = null, Action<MapPlaceChoice>? placeChosen = null, Action<Action>? background = null)
 {
     private readonly object _gate = new();
     private readonly WaypointList _list = new();
@@ -78,6 +79,12 @@ public sealed class WaypointListBridge(
     // The open list came from the map menu: Escape goes back to it.
     private bool _inMapMenu;
     private IReadOnlyDictionary<(string Name, double X, double Y), WhisperEvent> _whispers = new Dictionary<(string, double, double), WhisperEvent>();
+    // A slow list read off the keys' thread (MapPlaceList.Slow): the list under way, and the key press its places answer. Every key
+    // press and every close counts in _presses, so a read that ends after another key, the map closing or a world change is
+    // dropped unheard. Its read holds no lock: the quest pins' heap scan took 4-6 s, and under _gate it held the player, menu and
+    // world updates of the session's poll threads (review of PR #17, 2026-12-14).
+    private MapListKind? _reading;
+    private int _presses, _readAnswers;
 
     // What the open list holds: waypoints (Shift+F1); the events menu and from it the active helltides, one helltide's objects or
     // the whispers (Shift+F2); the treasure goblins the map shows (Shift+F3).
@@ -122,6 +129,7 @@ public sealed class WaypointListBridge(
     // A key reads the game and its data: one that fails after a game update says so and leaves the list as it was.
     private Action Guarded(Action key) => () =>
     {
+        Interlocked.Increment(ref _presses);
         try { key(); }
         catch (Exception e)
         {
@@ -221,7 +229,45 @@ public sealed class WaypointListBridge(
         }
         var list = placeLists!.First(l => l.Kind == kind);
         int world = currentWorld();
-        var places = list.Places().Where(p => p.WorldSno == world).ToList();
+        if (list.Slow)
+        {
+            _readAnswers = Volatile.Read(ref _presses);
+            speech.Output(string.Format(MapText.ReadingFormat, MapText.Name(kind)), interrupt: true);
+            if (_reading == kind) return; // the read under way answers this press
+            _reading = kind;
+            (background ?? (work => Task.Run(work)))(() => ReadSlow(list, world));
+            return;
+        }
+        OpenPlacesLocked(list, list.Places(), world);
+    }
+
+    // A slow list's places, read outside the lock; heard only if no key was pressed and nothing closed meanwhile.
+    private void ReadSlow(MapPlaceList list, int world)
+    {
+        IReadOnlyList<MapPlace>? places = null;
+        try { places = list.Places(); }
+        catch (Exception e) { log?.Invoke($"WAYPOINTS {list.Kind} read failed: {e}"); }
+        lock (_gate)
+        {
+            if (_reading == list.Kind) _reading = null;
+            if (Volatile.Read(ref _presses) != _readAnswers || _mode != Mode.MapMenu || !_mapOpen)
+            {
+                log?.Invoke($"MAPLIST {list.Kind}: read dropped, a key or the map moved on meanwhile");
+                return;
+            }
+            if (places is null)
+            {
+                speech.Output(EventText.Unreadable, interrupt: true);
+                return;
+            }
+            OpenPlacesLocked(list, places, world);
+        }
+    }
+
+    private void OpenPlacesLocked(MapPlaceList list, IReadOnlyList<MapPlace> read, int world)
+    {
+        var kind = list.Kind;
+        var places = read.Where(p => p.WorldSno == world).ToList();
         log?.Invoke($"MAPLIST {kind}: {places.Count} in world {world}");
         string name = MapText.Name(kind);
         if (places.Count == 0)
@@ -720,6 +766,7 @@ public sealed class WaypointListBridge(
 
     private void CloseLocked(bool spoken)
     {
+        Interlocked.Increment(ref _presses); // a slow list's read under way is no longer awaited
         if (_mode is not (Mode.Regions or Mode.EventsMenu or Mode.MapMenu) && !_list.IsOpen) return;
         _list.Close();
         (_mode, _inMapMenu) = (Mode.Waypoints, false);

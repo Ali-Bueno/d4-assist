@@ -75,6 +75,9 @@ public interface IDungeonSessionReader : IDisposable
     /// <summary>The bounty pins of the quests the open world map holds, and their ends (MapBountyTableReader); slow, so off the poll threads.</summary>
     MapBounties? ReadMapBounties(IReadOnlySet<int> quests, MapBountyScanMemory memory) => null;
 
+    /// <summary>Where the map pins these quests of the journal (QuestPinReader); slow, so off the poll threads.</summary>
+    IReadOnlyList<QuestPin>? ReadQuestPins(IReadOnlySet<int> quests) => null;
+
     /// <summary>The session's world states, {WorldState SNO → value}; null when unreadable.</summary>
     IReadOnlyDictionary<int, int>? ReadWorldStates() => null;
 

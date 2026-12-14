@@ -726,6 +726,8 @@ public sealed class LiveDungeonSessionReader : IDungeonSessionReader
     public MapBounties? ReadMapBounties(IReadOnlySet<int> quests, MapBountyScanMemory memory) =>
         (_mapBounties ??= new MapBountyTableReader(_process, remembered: memory)).Read(quests);
 
+    public IReadOnlyList<QuestPin>? ReadQuestPins(IReadOnlySet<int> quests) => new QuestPinReader(_process).Read(quests);
+
     public IReadOnlyDictionary<int, int>? ReadWorldStates()
     {
         if (_offsets is not { } offsets) return null;

@@ -15,8 +15,8 @@ public sealed class GlobalHotkeys : IGuideTogglePad, IDisposable
     // winuser.h: MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_NOREPEAT; WM_HOTKEY, WM_QUIT, WM_APP; virtual keys '1', 'G', 'E' and F2.
     private const uint ModAlt = 0x1, ModControl = 0x2, ModShift = 0x4, ModNoRepeat = 0x4000;
     private const uint WmHotkey = 0x0312, WmQuit = 0x0012, WmSetActive = 0x8001;
-    private const uint FirstDigitKey = 0x31, GuideKey = 0x47, GuideModeKey = 0x45, WalletKey = 0x71, ExperienceKey = 0x58, WhereKey = 0x57;
-    private const int GuideHotkeyId = 100, GuideModeHotkeyId = 101, WalletHotkeyId = 102, ExperienceHotkeyId = 103, WhereHotkeyId = 104; // past the digit ids 1-9
+    private const uint FirstDigitKey = 0x31, GuideKey = 0x47, GuideModeKey = 0x45, WalletKey = 0x71, ExperienceKey = 0x58, WhereKey = 0x57, GlossaryNextKey = 0x39, GlossaryPreviousKey = 0x30;
+    private const int GuideHotkeyId = 100, GuideModeHotkeyId = 101, WalletHotkeyId = 102, ExperienceHotkeyId = 103, WhereHotkeyId = 104, GlossaryNextHotkeyId = 105, GlossaryPreviousHotkeyId = 106; // past the digit ids 1-9
 
     // Checked at the player-poll rate, like the cue pause while the game is in the background.
     private const int ActivePollMs = GameSession.DefaultPlayerPollIntervalMs;
@@ -29,6 +29,9 @@ public sealed class GlobalHotkeys : IGuideTogglePad, IDisposable
     private Thread? _thread;
     private Timer? _poll;
     private uint _threadId;
+
+    /// <summary>Raised on the hotkey thread for Ctrl+Alt+Shift+9 and Ctrl+Alt+Shift+0: the sound glossary's next and previous sound.</summary>
+    public event Action? GlossaryNextPressed, GlossaryPreviousPressed;
 
     /// <summary>Raised on the hotkey thread with the digit pressed (1-based).</summary>
     public event Action<int>? DigitPressed;
@@ -94,6 +97,12 @@ public sealed class GlobalHotkeys : IGuideTogglePad, IDisposable
                 case WmHotkey when (int)message.WParam == WhereHotkeyId:
                     WhereKeyPressed?.Invoke();
                     break;
+                case WmHotkey when (int)message.WParam == GlossaryNextHotkeyId:
+                    GlossaryNextPressed?.Invoke();
+                    break;
+                case WmHotkey when (int)message.WParam == GlossaryPreviousHotkeyId:
+                    GlossaryPreviousPressed?.Invoke();
+                    break;
                 case WmHotkey:
                     DigitPressed?.Invoke((int)message.WParam);
                     break;
@@ -111,6 +120,8 @@ public sealed class GlobalHotkeys : IGuideTogglePad, IDisposable
         if (_walletKey) Register(WalletHotkeyId, WalletKey, "F2 is already taken by another program; the cinders and hearts can't be asked for.", ModNoRepeat);
         Register(ExperienceHotkeyId, ExperienceKey, "Ctrl+Alt+Shift+X is already taken by another program; the experience can't be asked for.");
         Register(WhereHotkeyId, WhereKey, "Ctrl+Alt+Shift+W is already taken by another program; where you are can't be asked for.");
+        Register(GlossaryNextHotkeyId, GlossaryNextKey, "Ctrl+Alt+Shift+9 is already taken by another program; the sound glossary can't step forward.");
+        Register(GlossaryPreviousHotkeyId, GlossaryPreviousKey, "Ctrl+Alt+Shift+0 is already taken by another program; the sound glossary can't step back.");
     }
 
     // Registered again each time the game comes to the front: a key another program holds is reported once.
@@ -128,6 +139,8 @@ public sealed class GlobalHotkeys : IGuideTogglePad, IDisposable
         UnregisterHotKey(IntPtr.Zero, WalletHotkeyId);
         UnregisterHotKey(IntPtr.Zero, ExperienceHotkeyId);
         UnregisterHotKey(IntPtr.Zero, WhereHotkeyId);
+        UnregisterHotKey(IntPtr.Zero, GlossaryNextHotkeyId);
+        UnregisterHotKey(IntPtr.Zero, GlossaryPreviousHotkeyId);
     }
 
     public void Dispose()

@@ -94,6 +94,7 @@ public sealed partial record SettingsStrings
         InterruptOnContextChange = "Zindana girerken veya çıkarken konuşmayı kes",
         RadarClosedDoors = "Radarda kapalı kapılar",
         LiveBarriers = "Radarda ve rehberde zindan bariyerleri",
+        SmoothSound = "Daha akıcı ses (sesler 40 ms geç başlar)",
         WaypointList = "Haritada geçiş noktası listesi (Shift+F1)",
         WalletKey = "F2 ile közler ve uğursuz kalpler",
         ExplorationGuide = "Keşif rehberi (yön tuşlarının solu açar ve kapatır)",

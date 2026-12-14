@@ -96,6 +96,7 @@ public sealed partial record SettingsStrings
         InterruptOnContextChange = "ダンジョンに入るとき、出るときに読み上げを中断する",
         RadarClosedDoors = "レーダーに閉じたドアを表示する",
         LiveBarriers = "レーダーとガイドにダンジョンの障壁を反映する",
+        SmoothSound = "より滑らかな音（音の開始が 40 ミリ秒遅れます）",
         WaypointList = "マップでウェイポイント一覧（Shift+F1）",
         WalletKey = "F2 で残り火と災いの心臓",
         ExplorationGuide = "探索ガイド（十字キーの左でオンとオフを切り替え）",

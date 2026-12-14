@@ -189,6 +189,7 @@ public sealed class SettingsForm : Form
             Check(_text.InterruptOnContextChange, () => Config.InterruptOnContextChange, v => Config.InterruptOnContextChange = v),
             Check(_text.RadarClosedDoors, () => Config.RadarClosedDoorsEnabled, v => Config.RadarClosedDoorsEnabled = v),
             Check(_text.LiveBarriers, () => Config.LiveBarriersEnabled, v => Config.LiveBarriersEnabled = v),
+            Check(_text.SmoothSound, () => Config.SmoothSoundEnabled, v => Config.SmoothSoundEnabled = v),
             Check(_text.WaypointList, () => Config.WaypointListEnabled, v => Config.WaypointListEnabled = v),
             Check(_text.WalletKey, () => Config.WalletKeyEnabled, v => Config.WalletKeyEnabled = v),
             Check(_text.ExplorationGuide, () => Config.ExplorationGuideEnabled, v => Config.ExplorationGuideEnabled = v),

@@ -4,14 +4,19 @@ namespace D4Assist.Audio;
 
 /// <summary>
 /// WinMM waveOut* streaming sink: P/Invoke only, no native or NuGet audio library (the D2R radar itself
-/// streams through the same Windows mixer, d2r-access src/wave_out.h). Triple-buffers on a dedicated
+/// streams through the same Windows mixer, d2r-access src/wave_out.h). Buffers 100 ms ahead on a dedicated
 /// background thread so playing a cue never blocks the caller. Retries opening the device every few
 /// seconds when none is present instead of failing, mirroring the D2R radar's own reopen loop
 /// (d2r-access src/radar_audio.cpp:30, ReopenDelay).
 /// </summary>
-public sealed class WaveOutAudioOut : IAudioOut
+/// <param name="smooth">Queue the longer run of buffers (AppConfig.SmoothSoundEnabled).</param>
+public sealed class WaveOutAudioOut(bool smooth = true) : IAudioOut
 {
-    private const int BufferCount = 3; // triple buffering
+    /// <summary>Three buffers (40 ms spare) ran dry: 8 gaps in a minute of sound examples (player report and log, 2026-12-13),
+    /// each a stall of the audio thread. Five hold 80 ms spare, and every sound starts 40 ms later.</summary>
+    public const int ShortBufferCount = 3, SmoothBufferCount = 5;
+
+    private int BufferCount { get; } = smooth ? SmoothBufferCount : ShortBufferCount;
     private const int BufferMs = 20;
     private static readonly TimeSpan ReopenDelay = TimeSpan.FromSeconds(2); // d2r-access radar_audio.cpp:30
     // A 20 ms buffer still playing after this long means the device stopped taking sound (a removed or hung output).
@@ -26,6 +31,10 @@ public sealed class WaveOutAudioOut : IAudioOut
     private bool _disposed;
     private bool _renderFailureReported;
     private bool _deviceMissingReported;
+    private long _underruns;
+
+    /// <summary>How often the device had played every buffer before the next was written: a gap in the sound (diagnostics).</summary>
+    public long Underruns => Interlocked.Read(ref _underruns);
 
     public void Start(AudioRenderCallback render)
     {
@@ -33,7 +42,8 @@ public sealed class WaveOutAudioOut : IAudioOut
         if (_thread != null) return;
         _render = render;
         _running = true;
-        _thread = new Thread(RunLoop) { IsBackground = true, Name = "D4Assist.Audio.WaveOut" };
+        // Above the scans and pollers of the same process, which otherwise delay it past the queued sound.
+        _thread = new Thread(RunLoop) { IsBackground = true, Name = "D4Assist.Audio.WaveOut", Priority = ThreadPriority.Highest };
         _thread.Start();
     }
 
@@ -76,6 +86,19 @@ public sealed class WaveOutAudioOut : IAudioOut
     }
 
     private void RunLoop()
+    {
+        // The Windows scheduler's class for audio threads; without it (no service, an old system) the thread priority alone stands.
+        IntPtr mmcss = IntPtr.Zero;
+        try { mmcss = NativeWaveOut.AvSetMmThreadCharacteristics("Pro Audio", out _); }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { }
+        try { RunDevices(); }
+        finally
+        {
+            if (mmcss != IntPtr.Zero) NativeWaveOut.AvRevertMmThreadCharacteristics(mmcss);
+        }
+    }
+
+    private void RunDevices()
     {
         var buffers = new short[BufferCount][];
         var pins = new GCHandle[BufferCount];
@@ -144,6 +167,11 @@ public sealed class WaveOutAudioOut : IAudioOut
                 var wait = WaitForBufferDone(headerPtr);
                 if (wait == BufferWait.Stopped) return null;
                 if (wait == BufferWait.Stalled) return "the sound device stopped playing";
+                bool dry = true;
+                for (int other = 0; other < BufferCount && dry; other++)
+                    dry = other == next || !written[other]
+                        || (unchecked((uint)Marshal.ReadInt32(HeaderPtr(headersBase, headerSize, other), HeaderFlagsOffset)) & NativeWaveOut.WhdrDone) != 0;
+                if (dry) Interlocked.Increment(ref _underruns);
             }
 
             if (RenderOrSilence(_render, buffers[next], _frameCount) is { } failure && !_renderFailureReported)

@@ -94,6 +94,7 @@ public sealed partial record SettingsStrings
         InterruptOnContextChange = "Interromper a voz ao entrar ou sair de uma masmorra",
         RadarClosedDoors = "Portas fechadas no radar",
         LiveBarriers = "Barreiras das masmorras no radar e no guia",
+        SmoothSound = "Som mais fluido (os sons começam 40 ms depois)",
         WaypointList = "Lista de pontos de viagem no mapa (Shift+F1)",
         WalletKey = "Cinzas e corações funestos no F2",
         ExplorationGuide = "Guia de exploração (esquerda no direcional liga e desliga)",

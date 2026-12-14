@@ -96,6 +96,7 @@ public sealed partial record SettingsStrings
         InterruptOnContextChange = "Прерывать речь при входе в подземелье и выходе из него",
         RadarClosedDoors = "Закрытые двери на радаре",
         LiveBarriers = "Преграды подземелий на радаре и в проводнике",
+        SmoothSound = "Более плавный звук (звуки начинаются на 40 мс позже)",
         WaypointList = "Список путевых точек на карте (Shift+F1)",
         WalletKey = "Угли и пагубные сердца по F2",
         ExplorationGuide = "Проводник по исследованию (крестовина влево включает и выключает)",

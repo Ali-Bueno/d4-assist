@@ -725,6 +725,16 @@ restart while mounted (the player's RActor is still listed) and in a dungeon.
 - The tile-hash units for tiles larger than 32×32, and whether RVAs stay stable across restarts.
 - Validate the static CScene route (§1) live with a minimal probe.
 - The revealed-list signature (§2) matched 0 entries in the second dungeon; re-check it.
+- **Target lock state (player request 2026-12-14, not found yet).** The keyboard preset binds "Fijar objetivo" to Caps Lock
+  (controller: R3); the player's options have "persistent target lock" on and "hold to lock" off. Tried live in a helltide
+  (Torment I, two mercenaries along): `player --snapshot-pointers` series diffed with lock off / on / off, by the player's R3
+  and by `SendInput` Caps Lock. Ruled out by `peek`: `[RVA 0x34267E0]+0x238` (= `[0x34267F8]+0x2E0` = `[0x342DA08]+0x48`,
+  one field) holds an actor-sized id (0x6C78) that flickers to 0 several times a second with no press and no enemy near,
+  likely the auto-aim target; `[0x3119F40]`, `[0x3119F80]`, `[0x3119FA0]` (first u32 0 ↔ 1-3) flicker every frame;
+  `[0x342B1A0]+0xD0` sits in a free-index list. The mercenaries killed each pack within seconds, so every snapshot caught
+  a different fight and combat noise buried the signal (3,028 and 697 candidates). Next try: no mercenaries or ancestors,
+  one sturdy enemy, then `acd --watch` on that monster (a lock flag or outline on the target) and alternating
+  off/on/off/on snapshots within that one fight.
 
 ## 8. What a heap scan costs (measured 2026-11-07, no game: a helper process, Ryzen 7 6800H)
 

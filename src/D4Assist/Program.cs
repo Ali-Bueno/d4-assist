@@ -1002,9 +1002,10 @@ internal static class Program
     private static HelltidePlace MarkerPlaceOf(MarkedActor marker, SnoStore store, ZoneCatalog zones, string locale)
     {
         string? actor = store.Name(marker.ActorSno);
-        // A monster's Name carries a grammar tag ("[ms]Gefallener Altar").
-        string name = StripGrammarTag(store.Text(locale, "Actor_" + actor, "UIName")
-            ?? store.Text(locale, "Actor_" + actor, "Name")?.Split(['\r', '\n'])[0]) ?? actor!;
+        // A monster's Name carries a grammar tag ("[ms]Gefallener Altar"). Torment's gifts share a UIName; their Name's first line
+        // says the slot.
+        string? uiName = actor is { } a && HelltideObjects.IsTormentGift(a) ? null : store.Text(locale, "Actor_" + actor, "UIName");
+        string name = StripGrammarTag(uiName ?? store.Text(locale, "Actor_" + actor, "Name")?.Split(['\r', '\n'])[0]) ?? actor!;
         string? region = store.Name(marker.LevelAreaSno) is { } area ? store.Text(locale, "LevelArea_" + area, "Name") : null;
         string[] parts = [.. new[] { zones.TerritoryName(marker.LevelAreaSno, locale), zones.Name(marker.LevelAreaSno, locale) }.OfType<string>()];
         return new HelltidePlace(name, region, parts.Length > 0 ? string.Join(", ", parts) : null);

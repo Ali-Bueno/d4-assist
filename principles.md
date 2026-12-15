@@ -72,6 +72,25 @@
     `STATUS.md`.
 -   If a status-table row becomes a paragraph, it is too long.
 
+### Project knowledge lives in the repository
+
+-   **Never store project knowledge in an AI assistant's private
+    memory** (Claude Code auto-memory, chat history, per-user notes).
+    That memory lives on one machine and is invisible to collaborators;
+    anything kept only there is lost to the repository, and the next
+    person has to investigate it all over again.
+-   This covers everything done with this template: decisions and their
+    reasons, derived offsets/symbols, planned migrations, where external
+    clones or decompilations live, sync rules between repositories, and
+    the user's rules on how to work.
+-   Where it goes: mod state → `STATUS.md`; durable how/why →
+    `reference/`; working rules → `PRINCIPLES.md` or `CLAUDE.md`.
+    Template-level knowledge goes in the template workspace;
+    mod-specific knowledge goes in that mod's own repository.
+-   If it is worth remembering next session, it is worth committing.
+    When project facts turn up in assistant memory, move them into the
+    repository and delete them from memory.
+
 ## 4. Testing and build
 
 -   Compile after every code change. A change that does not build is not
@@ -132,7 +151,7 @@ unrelated engine.
 ### BepInEx / Unity only
 
 These rules apply to BepInEx Unity mods, not native mods, REFramework,
-UE4SS, Java mods, or unrelated hosts.
+Reloaded-II, Java mods, or unrelated hosts.
 
 -   Build with `dotnet build`.
 -   Configure the current project's `.csproj` to copy the built mod DLL
@@ -157,8 +176,12 @@ UE4SS, Java mods, or unrelated hosts.
 
 -   RE Engine: prefer REFramework and its own hooking/runtime
     facilities.
--   Unreal Engine: use UE4SS or the project's established native
+-   Unreal Engine: a native C++ mod (`reference/engines/unreal-native/`)
+    loaded by a private Reloaded-II, or the project's established native
     approach.
+-   Any native Windows game without a dedicated modding framework:
+    Reloaded-II is the default loader, engine-agnostic
+    (`reference/engines/reloaded-ii/`).
 -   Native C/C++ or other native games: use the project's established
     native hooks/instrumentation.
 -   Do not introduce Harmony or BepInEx into an unrelated engine merely
@@ -224,6 +247,12 @@ Useful tools include Cheat Engine, x64dbg, ReClass.NET, and Frida.
     project docs. Preserve the useful symbol, structure, address
     derivation, call flow, or conclusion with enough provenance to
     reproduce it.
+-   Never clone third-party SDKs, engine sources, or decompilation
+    projects into a repository built from this template (the template
+    workspace itself is documentation only). Clone them outside, under
+    the engine's folder (maintainer convention: `D:\code\<engine>\<name>\`,
+    decompilations in `D:\code\decompiled games\<game>\`), and record the
+    location and revision in the matching `reference/` study.
 
 ## 9. Accessibility-mod design defaults
 
@@ -254,3 +283,37 @@ Unless a specific project intentionally chooses otherwise:
 -   Avoid committing unnecessary binaries and generated artifacts.
 -   Do not create GitHub releases automatically. Create a release only
     when the user explicitly requests it.
+
+## 11. Working context and token efficiency
+
+These rules apply to every AI coding agent (Claude, GPT/Codex, Gemini,
+Copilot...). Agent-specific tooling (model tiers, subagents, settings)
+lives in `CLAUDE.md` §12 and `reference/token-efficiency/`.
+
+-   **The repository is the memory; the conversation is scratch
+    space.** Anything worth keeping goes into the repo (§3), never into
+    the agent's private memory.
+-   **Start from the ledger.** On a mod, open `STATUS.md` (and its *Code
+    map*) first. Load other docs only when the current task needs them;
+    `CLAUDE.md` says which.
+-   **Search narrowly.** Symbol or text search with limited output and
+    line-ranged reads instead of whole files. Do not re-read a file
+    that has not changed or repeat a search whose result is already in
+    context.
+-   **Decompiled code:** read the functions and types you need, never a
+    whole dump.
+-   **Filter command output** (build errors only, filtered logs) before
+    it enters the context (§4).
+-   **Record as you go, exactly.** Verified offsets, symbols,
+    signatures and constraints go in `STATUS.md` *Derived facts* with
+    their source and how they were verified; decisions go in
+    `STATUS.md` *Decisions* (one line, details in `reference/`). Copy
+    values and errors verbatim; mark unverified hypotheses as such.
+-   **Update `STATUS.md` at each milestone:** section table and next
+    step.
+-   **Keep persistent docs concise and deduplicated:** one fact in one
+    place, edit instead of appending, delete what proved wrong.
+-   **Short sessions:** one task per session; start a fresh session at
+    an unrelated task boundary and resume from `STATUS.md`.
+-   **Concise replies:** conclusions and evidence; do not repeat earlier
+    explanations.

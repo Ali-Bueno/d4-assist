@@ -163,8 +163,10 @@ out in parallel in one message.
 
 ### Token efficiency
 
-Every message re-sends the whole context, so its size is what costs. Evidence and the available settings:
-[token efficiency](reference/token-efficiency/README.md).
+Every message re-sends the whole context, so its size is what costs. The agent-neutral rules (repo as
+memory, narrow search, record findings exactly) are [PRINCIPLES §11](PRINCIPLES.md); below are the
+Claude Code specifics. Evidence and settings: [token efficiency](reference/token-efficiency/README.md).
+Other agents (GPT/Codex, Antigravity, Copilot, Cursor) enter through `AGENTS.md`, which points here.
 
 - **Short sessions:** one task per session; resume from `STATUS.md` and its *Code map*; `/clear` between
   unrelated tasks.

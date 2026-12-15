@@ -66,6 +66,22 @@
    Opus only for the hard separable parts. Lives in the user-level `~/.claude/CLAUDE.md` and
    [CLAUDE.md §12](../../CLAUDE.md#12-working-model-expensive-model-as-director).
 
+9. **Agent-neutral rules for every agent** (2026-12-12). The rules that don't depend on Claude Code
+   (repo as memory, `STATUS.md` first, narrow search, no whole dumps, filtered output, exact findings
+   with verification, decisions log, concise docs and replies) moved into
+   [PRINCIPLES §11](../../PRINCIPLES.md), which every agent reads. `AGENTS.md` is a short pointer to
+   `CLAUDE.md` + `PRINCIPLES.md`, never a copy — parallel copies drifted in HK and Megabonk
+   ([`MODS.md`](../../MODS.md)). It is read natively by Codex, Copilot, Cursor and **Antigravity** (the
+   IDE, which also reads `GEMINI.md`, `.agents/rules/*.md`, and loads every rule it finds, but not
+   `CLAUDE.md`; `@[label](path)` inlines a file, so `AGENTS.md` inlines `CLAUDE.md` for it). No `GEMINI.md`
+   in repos: Antigravity would load it twice. **Gemini CLI** reads only `GEMINI.md` by default; set
+   `"context": { "fileName": ["AGENTS.md", "GEMINI.md"] }` in `~/.gemini/settings.json` once per machine
+   (check with `/memory show`). Sources, 2026-12-12: [Antigravity rules](https://antigravity.google/docs/rules/),
+   [discovery](https://antigravity.google/docs/customization-discovery/),
+   [Gemini CLI GEMINI.md](https://geminicli.com/docs/cli/gemini-md/). Origin: a GPT-suggested rule list; adopted except its separate
+   `STATE.md` / `FINDINGS.md` / `DECISIONS.md` files, which would duplicate `STATUS.md` (*Next step*,
+   *Derived facts*, new *Decisions* table) and add files to open per session.
+
 ## Settings worth knowing
 
 Main model and effort are per-user choices (the maintainer keeps Opus as the main model, 2026-10-15).

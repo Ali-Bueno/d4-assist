@@ -28,6 +28,15 @@ exception is the monsters a dungeon's objective asks you to kill, because the
 game marks those for everyone anyway.
 
 
+WARNING: Unofficial automation forks
+
+Only download Diablo 4 Assist from the official repository
+(https://github.com/Ali-Bueno/d4-assist). Unofficial modified versions that add
+auto-walk, auto-pickup, auto-interact, auto-abilities, or farming loops are not
+part of this project, are strictly prohibited by the license, violate
+Blizzard's rules, and carry a much higher risk of getting your account banned.
+
+
 How to start
 
 Open D4Assist.exe and run the game. That's it. It says "Diablo 4 Assist

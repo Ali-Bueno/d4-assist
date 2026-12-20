@@ -4,6 +4,10 @@ This is a companion for Diablo 4 that adds navigation cues for dungeons, quests,
 fights. It runs next to the game, talks through your screen reader (NVDA or JAWS) and plays sounds that come from
 wherever things are around you.
 
+> [!WARNING]
+> **Beware of unofficial forks that add gameplay automation.**
+> Only download Diablo 4 Assist from this official repository (`Ali-Bueno/d4-assist`). Unofficial forks or modified builds that add **auto-walk, auto-pickup, auto-interact, auto-abilities, or farming loops** are **not** part of this project, are **strictly prohibited** by our [license](LICENSE), violate Blizzard's rules, and carry a **much higher risk of account bans**. Issues for automation forks are not supported and will be closed.
+
 ## About the ban risk
 
 To know where things are, the program reads the game's memory. It only reads, it never writes anything to the game or
@@ -216,7 +220,7 @@ The program saves a log next to it, `d4assist-log.txt` (and the one before as `d
 program, open an [issue](../../issues), tell me where you were in the game and attach both files.
 
 Speech goes through [PRISM](https://github.com/ethindp/prism) and the game data definitions come from
-[d4data](https://github.com/blizzhackers/d4data). The source code is in this repository under the [MIT license](LICENSE):
+[d4data](https://github.com/blizzhackers/d4data). The source code is in this repository under the [Diablo 4 Assist Source-Available Fair-Play License](LICENSE) (free to download and contribute read-only accessibility improvements; gameplay automation forks are strictly prohibited):
 [DEVELOPMENT.md](DEVELOPMENT.md) explains how it's built and organised.
 
 ## ❤️ Support this project

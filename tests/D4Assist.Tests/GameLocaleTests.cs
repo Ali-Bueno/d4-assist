@@ -117,5 +117,6 @@ public class GameLocaleTests
         Assert.Equal("Guide off.", AppStrings.English.GuideOff);
         Assert.Equal("Debug-Modus aktiv.", AppStrings.For(SpeechLanguage.German).DebugMode);
         Assert.All(Enum.GetValues<SpeechLanguage>(), lang => Assert.False(string.IsNullOrWhiteSpace(AppStrings.For(lang).DebugMode)));
+        Assert.All(Enum.GetValues<SpeechLanguage>(), lang => Assert.False(string.IsNullOrWhiteSpace(AppStrings.For(lang).AntiAutomationWarning)));
     }
 }

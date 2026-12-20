@@ -99,7 +99,9 @@ internal static class Program
             return Fail($"No screen reader or voice found (PRISM: {speechFailure}). {WineHost.StartHint(AppContext.BaseDirectory)}".TrimEnd());
         using ISpeechSink speech = prism ?? new ConsoleSpeechSink();
         Console.WriteLine($"Speech backend: {speech.BackendName}");
+        Console.WriteLine("Notice: Official read-only Diablo 4 Assist (https://github.com/Ali-Bueno/d4-assist). Unofficial forks with auto-walk, auto-pickup, auto-interact or other automation are prohibited and carry a high ban risk.");
         speech.Speak(AppStrings.For(language.Current).AssistantActive, interrupt: true);
+        speech.Speak(AppStrings.For(language.Current).AntiAutomationWarning, interrupt: false);
         if (debug) speech.Speak(AppStrings.For(language.Current).DebugMode, interrupt: false);
         if (justUpdated) speech.Speak(string.Format(AppStrings.For(language.Current).UpdatedToFormat, UpdateVersion.Current.ToString(3)), interrupt: false);
         // A crash would otherwise end in silence.

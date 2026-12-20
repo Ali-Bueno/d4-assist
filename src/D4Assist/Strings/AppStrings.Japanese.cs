@@ -64,5 +64,6 @@ public sealed partial record AppStrings
         MarkedWarning: "マーク：爆発が追ってくる",
         VesselUsedFormat: "{0}を起動。障壁の中へ。",
         EntranceGuideFormat: "入口：{0}、{1}メートル。",
-        EntranceReached: "入口に到着しました。");
+        EntranceReached: "入口に到着しました。",
+        AntiAutomationWarning: "公式の読み取り専用版です。オートウォークや自動化機能を含む非公式版はBANリスクが高いため避けてください。");
 }

@@ -64,5 +64,6 @@ public sealed partial record AppStrings
         MarkedWarning: "Naznaczony: wybuch podąża za tobą",
         VesselUsedFormat: "{0} aktywowane. Teraz wejdź w barierę.",
         EntranceGuideFormat: "Wejście: {0}, {1} metrów.",
-        EntranceReached: "Wejście osiągnięte.");
+        EntranceReached: "Wejście osiągnięte.",
+        AntiAutomationWarning: "Oficjalna wersja tylko do odczytu. Unikaj nieoficjalnych wersji z automatycznym chodzeniem lub automatyzacją: wysokie ryzyko bana.");
 }

@@ -1,17 +1,39 @@
-MIT License
+Diablo 4 Assist Source-Available Fair-Play License
 
 Copyright (c) 2026 Ali-Bueno and the Diablo 4 Assist contributors
 
+1. Permitted Uses
 Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+of this software and associated documentation files (the "Software"), to:
+  a) download, run, and share unmodified copies of the Software;
+  b) study the source code and compile the Software from source; and
+  c) modify, publish, and contribute read-only accessibility improvements,
+     bug fixes, and translations,
+subject to all restrictions and conditions below.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+2. Strictly Prohibited Uses — No Gameplay Automation or Botting
+You are strictly prohibited from creating, modifying, compiling, publishing,
+hosting, or distributing any derivative work, fork, plugin, or build based on
+the Software (in whole or in part) that automates gameplay or sends automated
+gameplay inputs to the game, including without limitation:
+  - auto-walk, automatic character movement, or automatic path-following;
+  - auto-pickup or automatic looting;
+  - auto-interact (automatically activating objects, doors, portals, altars,
+    shrines, chests, or NPCs);
+  - auto-combat, auto-abilities, auto-aiming, or automatic potion use;
+  - automatic dungeon resets or unattended farming loops.
 
+You may not remove or obscure the read-only and anti-automation notices in
+the Software, nor misrepresent a modified version as the official Diablo 4
+Assist.
+
+3. Conditions
+The above copyright notice, this license text, and the anti-automation
+notices must be included in all copies or substantial portions of the
+Software. Any permitted distribution of a modified version must clearly state
+that it is unofficial and identify the changes made.
+
+4. Disclaimer
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE

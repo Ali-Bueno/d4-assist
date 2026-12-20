@@ -64,5 +64,6 @@ public sealed partial record AppStrings
         MarkedWarning: "Метка: взрыв следует за тобой",
         VesselUsedFormat: "{0} активирован. Теперь войди в барьер.",
         EntranceGuideFormat: "Вход: {0}, {1} метров.",
-        EntranceReached: "Вход достигнут.");
+        EntranceReached: "Вход достигнут.",
+        AntiAutomationWarning: "Официальная версия только для чтения. Избегайте неофициальных сборок с автоходьбой или автоматизацией: высокий риск бана.");
 }

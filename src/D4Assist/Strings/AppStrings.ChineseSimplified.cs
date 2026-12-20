@@ -64,5 +64,6 @@ public sealed partial record AppStrings
         MarkedWarning: "被标记：爆炸会跟着你",
         VesselUsedFormat: "{0}已激活。现在进入屏障。",
         EntranceGuideFormat: "入口：{0}，{1}米。",
-        EntranceReached: "已到达入口。");
+        EntranceReached: "已到达入口。",
+        AntiAutomationWarning: "官方只读版本。请勿使用带自动行走或自动化功能的非官方修改版：封号风险极高。");
 }

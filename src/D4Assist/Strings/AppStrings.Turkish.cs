@@ -64,5 +64,6 @@ public sealed partial record AppStrings
         MarkedWarning: "İşaretlendin: patlama seni takip ediyor",
         VesselUsedFormat: "{0} etkinleştirildi. Şimdi bariyere gir.",
         EntranceGuideFormat: "Giriş: {0}, {1} metre.",
-        EntranceReached: "Girişe ulaşıldı.");
+        EntranceReached: "Girişe ulaşıldı.",
+        AntiAutomationWarning: "Resmi salt okunur sürüm. Otomatik yürüme veya otomasyon içeren resmi olmayan sürümlerden kaçının: yüksek ban riski.");
 }

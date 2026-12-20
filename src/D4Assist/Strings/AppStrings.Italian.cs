@@ -64,5 +64,6 @@ public sealed partial record AppStrings
         MarkedWarning: "Marcato: l'esplosione ti segue",
         VesselUsedFormat: "{0} attivato. Ora entra nella barriera.",
         EntranceGuideFormat: "Ingresso: {0}, {1} metri.",
-        EntranceReached: "Ingresso raggiunto.");
+        EntranceReached: "Ingresso raggiunto.",
+        AntiAutomationWarning: "Versione ufficiale in sola lettura. Evita versioni non ufficiali con auto-walk o automazione: alto rischio di ban.");
 }

@@ -64,5 +64,6 @@ public sealed partial record AppStrings
         MarkedWarning: "Markiert: die Explosion folgt dir",
         VesselUsedFormat: "{0} aktiviert. Jetzt in den Schild.",
         EntranceGuideFormat: "Eingang: {0}, {1} Meter.",
-        EntranceReached: "Eingang erreicht.");
+        EntranceReached: "Eingang erreicht.",
+        AntiAutomationWarning: "Offizielle Nur-Lese-Version. Meide inoffizielle Versionen mit Auto-Walk oder Automatisierung: hohes Bannrisiko.");
 }

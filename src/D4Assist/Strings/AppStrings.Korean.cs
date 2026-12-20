@@ -64,5 +64,6 @@ public sealed partial record AppStrings
         MarkedWarning: "표식: 폭발이 따라옵니다",
         VesselUsedFormat: "{0} 활성화. 이제 방벽 안으로.",
         EntranceGuideFormat: "입구: {0}, {1}미터.",
-        EntranceReached: "입구에 도착했습니다.");
+        EntranceReached: "입구에 도착했습니다.",
+        AntiAutomationWarning: "공식 읽기 전용 버전입니다. 자동 이동이나 자동화 기능이 포함된 비공식 버전은 계정 정지 위험이 높으므로 피하세요.");
 }

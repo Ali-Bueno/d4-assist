@@ -19,7 +19,8 @@ public sealed partial record AppStrings(
     string DodgeFormat,
     string MarkedWarning,
     string VesselUsedFormat,
-    string EntranceGuideFormat, string EntranceReached)
+    string EntranceGuideFormat, string EntranceReached,
+    string AntiAutomationWarning)
 {
     public static readonly AppStrings Spanish = new(
         "Diablo 4 Assist activo", "Esperando a Diablo IV", "Entrando en mazmorra", "Saliendo de la mazmorra",
@@ -62,7 +63,8 @@ public sealed partial record AppStrings(
         "Esquiva: {0}",
         "Marcado: la explosión te sigue",
         "{0} activado. Ahora entra en el escudo.",
-        "Entrada: {0}, {1} metros.", "Has llegado a la entrada.");
+        "Entrada: {0}, {1} metros.", "Has llegado a la entrada.",
+        "Versión oficial, solo lectura. Evita versiones no oficiales con auto-caminar o automatización: alto riesgo de baneo.");
 
     public static readonly AppStrings English = new(
         "Diablo 4 Assist active", "Waiting for Diablo IV", "Entering dungeon", "Leaving dungeon",
@@ -105,7 +107,8 @@ public sealed partial record AppStrings(
         "Dodge: {0}",
         "Marked: the burst follows you",
         "{0} activated. Now into the barrier.",
-        "Entrance: {0}, {1} meters.", "Entrance reached.");
+        "Entrance: {0}, {1} meters.", "Entrance reached.",
+        "Official read-only version. Avoid unofficial forks with auto-walk or automation: high ban risk.");
 
     public static AppStrings For(Navigation.SpeechLanguage language) => language switch
     {

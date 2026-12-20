@@ -20,6 +20,12 @@ internal static class QuestCommand
     {
         var reader = new ArgReader(args);
         var (store, schema, install) = GameData.Open(reader);
+        if (reader.Has("--titles"))
+        {
+            foreach (var (id, name) in store.AllEntries(schema.SnoGroup("QuestDefinition")))
+                Console.WriteLine($"{id} {name} | {store.Text("enUS", "Quest_" + name, "Name")}");
+            return 0;
+        }
         int sno = int.Parse(reader.Require("--sno"));
         using (store)
         {

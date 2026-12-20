@@ -77,6 +77,13 @@ public sealed class QuestPhaseHistory
         lock (_gate) return _last.TryGetValue(quest, out var entry) ? entry.Phase : null;
     }
 
+    /// <summary>Every quest whose phase was read, with its last phase: the quests known to be the player's, also far from their
+    /// objects (the map menu's quest list).</summary>
+    public IReadOnlyDictionary<int, uint> All()
+    {
+        lock (_gate) return _last.ToDictionary(e => e.Key, e => e.Value.Phase);
+    }
+
     // Under the gate.
     private void Save()
     {
